@@ -37,6 +37,7 @@ const User = defineModel({
     residentSelfRegistered: 'bool',
     contactNumber: { t: 'text', trim: true },
     avatarFileId: 'uuid',
+    residentPhotoFileId: 'uuid',
     accountStatus: 'text',
     identityVerificationFileId: 'uuid',
     residentId: { t: 'text', trim: true, emptyAsNull: true },
@@ -65,7 +66,7 @@ const Appointment = defineModel({
   name: 'Appointment',
   table: 'appointments',
   fields: {
-    referenceNo: 'text', residentUserId: 'uuid', purpose: 'text', notes: 'text', appointmentDate: 'date',
+    referenceNo: 'text', residentUserId: 'uuid', purpose: 'text', category: 'text', purposeDetails: 'text', notes: 'text', appointmentDate: 'date',
     slotId: 'uuid', slotLabel: 'text', status: 'text', statusTimeline: timeline, createdAt: 'ts',
   },
 });
@@ -84,7 +85,7 @@ const ServiceCatalog = defineModel({
   name: 'ServiceCatalog',
   table: 'service_catalog',
   fields: {
-    serviceName: 'text', requiredDocuments: S, processingTime: 'text', status: 'text',
+    serviceName: 'text', requiredDocuments: S, processingTime: 'text', validity: S, status: 'text',
     templateHtml: S, templateFileName: S, templateUpdatedAt: 'ts',
     archivedAt: 'ts', createdAt: 'ts', updatedAt: 'ts',
   },
@@ -111,10 +112,19 @@ const AppointmentPurposeCatalog = defineModel({
   fields: { purposeCode: 'text', label: 'text', sortOrder: 'int', archivedAt: 'ts', createdAt: 'ts' },
 });
 
+const ReasonOption = defineModel({
+  name: 'ReasonOption',
+  table: 'reason_options',
+  fields: { kind: 'text', label: 'text', sortOrder: 'int', archivedAt: 'ts', createdAt: 'ts' },
+});
+
 const CommunityAnnouncement = defineModel({
   name: 'CommunityAnnouncement',
   table: 'community_announcements',
-  fields: { category: 'text', title: 'text', body: 'text', isActive: 'bool', archivedAt: 'ts', postedByRole: 'text', createdAt: 'ts' },
+  fields: {
+    category: 'text', title: 'text', body: 'text', isActive: 'bool', archivedAt: 'ts', postedByRole: 'text', createdAt: 'ts',
+    imageFileId: 'uuid', publishAt: 'ts', scheduledSms: 'bool', scheduledSmsPuroks: 'texts', scheduledDoneAt: 'ts',
+  },
 });
 
 const AnnouncementDraft = defineModel({
@@ -172,6 +182,7 @@ const AnimalRecord = defineModel({
     animalCode: 'text', ownerUserId: 'uuid', ownerResidentId: L(40), ownerName: R(120), ownerContact: L(30), ownerAddress: L(250),
     name: R(80), species: 'text', speciesOther: L(60), breed: L(80), color: L(60), sex: 'text', birthDate: 'date',
     vaccinated: 'bool',
+    photoFileId: 'uuid', vaccinationProofFileId: 'uuid', proofStatus: 'text', proofReviewedBy: S, proofReviewedAt: 'ts', proofRejectReason: L(250), markings: L(250), vaccineName: L(80), lastVaccinationDate: 'date', nextVaccinationDue: 'date',
     archivedAt: 'ts', createdByEmail: S, createdAt: 'ts', updatedAt: 'ts',
   },
 });
@@ -197,8 +208,14 @@ const SurveyResponse = defineModel({
   fields: { surveyId: 'uuid', residentUserId: 'uuid', answers: 'jsonb', createdAt: 'ts' },
 });
 
+const ServiceRating = defineModel({
+  name: 'ServiceRating',
+  table: 'service_ratings',
+  fields: { kind: 'text', relatedId: 'uuid', referenceNo: 'text', serviceLabel: 'text', residentUserId: 'uuid', rating: 'int', comment: 'text', createdAt: 'ts' },
+});
+
 module.exports = {
-  User, Appointment, ServiceRequest, ServiceCatalog, AppointmentSlot, AppointmentSlotOverride,
-  AppointmentPurposeCatalog, CommunityAnnouncement, AnnouncementDraft, FaqEntry, PasswordResetCode,
+  ServiceRating, User, Appointment, ServiceRequest, ServiceCatalog, AppointmentSlot, AppointmentSlotOverride,
+  AppointmentPurposeCatalog, ReasonOption, CommunityAnnouncement, AnnouncementDraft, FaqEntry, PasswordResetCode,
   AuthAuditEvent, PortalAuditEvent, SystemSettings, AnimalRecord, SmsLog, Survey, SurveyResponse,
 };

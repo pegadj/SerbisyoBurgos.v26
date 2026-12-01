@@ -551,7 +551,7 @@
                     <tr>
                         <th>Category</th>
                         <th>Title</th>
-                        <th>Date Posted</th>
+                        <th>Date Posted / Scheduled</th>
                         <th>Posted By</th>
                         <th style="text-align: right;">Action</th>
                     </tr>
@@ -597,6 +597,31 @@
                         <textarea id="advContent" placeholder="Describe your announcement details..." style="min-height: 180px;"></textarea>
                     </div>
 
+                    <div class="form-group" style="margin-top:0.75rem;">
+                        <label>Picture <span style="font-weight:400;color:#94a3b8;">(optional)</span></label>
+                        <div style="display:flex;gap:12px;align-items:center;">
+                            <div id="advPicBox" style="width:92px;height:68px;flex:none;border:2px dashed #cbd5e1;border-radius:10px;background:#f8fafc;display:flex;align-items:center;justify-content:center;font-size:0.7rem;color:#94a3b8;overflow:hidden;">No picture</div>
+                            <div>
+                                <button type="button" id="advPicBtn" style="padding:7px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-weight:600;cursor:pointer;">Choose picture</button>
+                                <button type="button" id="advPicClear" style="padding:7px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-weight:600;cursor:pointer;display:none;">Remove</button>
+                                <div style="font-size:0.72rem;color:#94a3b8;margin-top:5px;">JPEG, PNG or WebP. Shown with the announcement on the resident bulletin board.</div>
+                            </div>
+                            <input type="file" id="advPicFile" accept="image/jpeg,image/png,image/webp" style="display:none;">
+                        </div>
+                    </div>
+
+                    <div class="form-group" style="margin-top:0.75rem;font-size:0.85rem;color:#475569;">
+                        <label>When to post</label>
+                        <div>
+                            <label style="margin-right:16px;cursor:pointer;"><input type="radio" name="advWhen" value="now" checked> Post now</label>
+                            <label style="cursor:pointer;"><input type="radio" name="advWhen" value="later"> Schedule for later</label>
+                        </div>
+                        <div id="advScheduleBox" style="display:none;margin-top:8px;">
+                            <input type="datetime-local" id="advPublishAt" style="padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px;font:inherit;">
+                            <div style="font-size:0.75rem;color:#94a3b8;margin-top:5px;">Residents will not see it until then. If SMS is ticked below, it is sent at that time too.</div>
+                        </div>
+                    </div>
+
                     <div id="advSmsBox" style="margin-top:0.75rem;font-size:0.85rem;color:#475569;">
                         <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
                             <input type="checkbox" id="advSendSms" checked style="margin-top:3px;">
@@ -620,13 +645,14 @@
                 <div style="flex: 0.8; background: #f8fafc; padding: 1.5rem; border-radius: 12px; border: 1px dashed #e2e8f0; height: fit-content;">
                     <h3 style="margin-bottom: 1rem; color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em;">Announcement Preview</h3>
                     <div id="previewBox" style="background: white; padding: 1.5rem; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+                        <img id="previewImg" alt="" style="display:none;width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin-bottom:12px;">
                         <span id="previewTag" class="tag-badge" style="background: #dcfce7; color: #16a34a;">Holiday Schedule</span>
                         <h2 id="previewTitle" style="margin-top: 12px; font-size: 1.4rem; color: var(--brand-dark); line-height: 1.2;">Title Preview</h2>
                         <p id="previewText" style="margin-top: 12px; font-size: 0.95rem; color: #475569; line-height: 1.6;">Details will appear here as you type...</p>
                         <hr style="margin: 1.5rem 0; border: 0; border-top: 1px solid #f1f5f9;">
                         <div style="font-size: 0.8rem; color: var(--text-muted); display: flex; justify-content: space-between;">
                             <span>Posted by: Admin</span>
-                            <span>Just now</span>
+                            <span id="previewWhen">Just now</span>
                         </div>
                     </div>
                 </div>
@@ -658,6 +684,7 @@
         <div class="confirm-modal" style="max-width: 620px; max-height: 85vh; overflow-y: auto;">
             <span id="viewAnnTag" class="tag-badge">Category</span>
             <h2 id="viewAnnTitle" style="margin-top:12px;font-size:1.35rem;color:var(--brand-dark);line-height:1.25;"></h2>
+            <img id="viewAnnImg" alt="" style="display:none;width:100%;max-height:300px;object-fit:cover;border-radius:10px;margin-top:12px;">
             <p id="viewAnnBody" style="margin-top:12px;font-size:0.95rem;color:#475569;line-height:1.6;white-space:pre-wrap;word-break:break-word;"></p>
             <hr style="margin:1.25rem 0 0;border:0;border-top:1px solid #f1f5f9;">
             <dl class="view-meta">
@@ -674,7 +701,7 @@
     <div id="publishConfirmModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="publishConfirmTitle">
         <div class="confirm-modal">
             <h3 id="publishConfirmTitle" style="font-size:1.05rem; color:var(--brand-dark); margin-bottom:0.55rem;">Post announcement now?</h3>
-            <p style="font-size:0.9rem; color:var(--text-muted); line-height:1.5;">
+            <p id="publishConfirmText" style="font-size:0.9rem; color:var(--text-muted); line-height:1.5;">
                 This advisory will be visible on the resident bulletin board right away.
             </p>
             <div class="confirm-actions">
@@ -796,7 +823,76 @@
             return hasText && formSnapshot() !== savedSnapshot;
         }
 
+        // ---- picture + scheduled posting ----
+        let advPicture = null;   // { blob, dataUrl } chosen but not uploaded yet
+        const advWhen = () => document.querySelector('input[name="advWhen"]:checked')?.value || "now";
+        const isScheduledPost = () => advWhen() === "later";
+        const formatWhen = (v) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" }); };
+        function setAdvPicture(pic) {
+            advPicture = pic || null;
+            const box = document.getElementById("advPicBox"); box.textContent = "No picture";
+            if (advPicture) { const img = document.createElement("img"); img.src = advPicture.dataUrl; img.alt = "Announcement picture"; img.style.cssText = "width:100%;height:100%;object-fit:cover;"; box.textContent = ""; box.appendChild(img); }
+            document.getElementById("advPicClear").style.display = advPicture ? "" : "none";
+            document.getElementById("advPicBtn").textContent = advPicture ? "Change picture" : "Choose picture";
+            const pv = document.getElementById("previewImg");
+            if (pv) { pv.style.display = advPicture ? "block" : "none"; if (advPicture) pv.src = advPicture.dataUrl; }
+        }
+        function minScheduleValue() {   // local "YYYY-MM-DDTHH:mm" five minutes from now
+            const d = new Date(Date.now() + 5 * 60 * 1000); d.setSeconds(0, 0);
+            const pad = (n) => String(n).padStart(2, "0");
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+        function syncScheduleUi() {
+            const later = isScheduledPost();
+            document.getElementById("advScheduleBox").style.display = later ? "block" : "none";
+            const at = document.getElementById("advPublishAt");
+            if (later) { at.min = minScheduleValue(); if (!at.value) at.value = minScheduleValue(); }
+            document.getElementById("btnPublish").textContent = later ? "Schedule Post" : "Publish to Residents Bulletin Board";
+            const pw = document.getElementById("previewWhen");
+            if (pw) pw.textContent = later && at.value ? `Scheduled: ${formatWhen(at.value)}` : "Just now";
+        }
+        function resetPictureAndSchedule() {
+            setAdvPicture(null);
+            const now = document.querySelector('input[name="advWhen"][value="now"]'); if (now) now.checked = true;
+            document.getElementById("advPublishAt").value = "";
+            syncScheduleUi();
+        }
+        function shrinkToJpeg(file) {   // max 1600px on the long side, so posters stay readable but uploads stay small
+            return new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file), img = new Image();
+                img.onload = () => {
+                    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+                    const c = document.createElement("canvas");
+                    c.width = Math.max(1, Math.round(img.naturalWidth * scale)); c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+                    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+                    URL.revokeObjectURL(url);
+                    c.toBlob((blob) => blob ? resolve({ blob, dataUrl: c.toDataURL("image/jpeg", 0.88) }) : reject(new Error("Could not read that picture.")), "image/jpeg", 0.88);
+                };
+                img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That file is not a readable picture.")); };
+                img.src = url;
+            });
+        }
+        async function uploadAnnouncementImage(blob) {
+            const fd = new FormData(); fd.append("file", blob, "announcement.jpg");
+            const res = await fetch(`${API_BASE_URL}/admin/announcement-images`, { method: "POST", headers: { Authorization: `Bearer ${getAdminAccessToken()}` }, body: fd });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || !json.ok) throw new Error(json.message || "Could not upload the picture.");
+            return json.fileId;
+        }
+        document.getElementById("advPicBtn")?.addEventListener("click", () => document.getElementById("advPicFile").click());
+        document.getElementById("advPicClear")?.addEventListener("click", () => setAdvPicture(null));
+        document.getElementById("advPicFile")?.addEventListener("change", async () => {
+            const input = document.getElementById("advPicFile"), file = input.files[0]; input.value = "";
+            if (!file) return;
+            if (!/^image\//.test(file.type)) { await showDialog({ title: "Not a picture", message: "Please choose a JPEG, PNG or WebP picture.", confirmLabel: "OK" }); return; }
+            try { setAdvPicture(await shrinkToJpeg(file)); }
+            catch (err) { await showDialog({ title: "Picture problem", message: err.message, confirmLabel: "OK" }); }
+        });
+        document.querySelectorAll('input[name="advWhen"]').forEach((el) => el.addEventListener("change", syncScheduleUi));
+        document.getElementById("advPublishAt")?.addEventListener("change", syncScheduleUi);
+
         function openFormModal() {
+            resetPictureAndSchedule();
             currentDraftId = null;
             setFormHeading();
             markFormClean();
@@ -825,6 +921,7 @@
 
         function closeFormModal() {
             annFormModal?.classList.remove("show");
+            resetPictureAndSchedule();
             // Clear inputs when closing (unsaved text is discarded; use Save Draft to keep it)
             titleInput.value = "";
             contentInput.value = "";
@@ -944,13 +1041,17 @@
                         const category = String(a.category || "Community News");
                         const tag = getCategoryTagStyle(category);
                         const posted = formatPostedByRole(a.postedByRole);
-                        const when = formatAnnouncementDate(a.createdAt);
+                        const when = a.isScheduled ? "" : formatAnnouncementDate(a.createdAt);
+                        const whenHtml = a.isScheduled
+                            ? `<span class="tag-badge" style="background:#fef3c7;color:#b45309;">Scheduled</span><div style="font-size:0.78rem;color:#64748b;margin-top:3px;">${escapeHtml(formatWhen(a.publishAt))}</div>`
+                            : escapeHtml(when);
+                        const thumb = a.imageUrl ? `<img src="${escapeAttr(API_BASE_URL + a.imageUrl)}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px;">` : "";
                         return `<tr data-announcement-id="${escapeAttr(id)}">
                             <td><span class="tag-badge" style="background:${tag.background};color:${tag.color};">${escapeHtml(
                                 category
                             )}</span></td>
-                            <td>${escapeHtml(title)}</td>
-                            <td>${escapeHtml(when)}</td>
+                            <td>${thumb}${escapeHtml(title)}</td>
+                            <td>${whenHtml}</td>
                             <td>${escapeHtml(posted)}</td>
                             <td style="text-align: right; white-space: nowrap;">
                                 <button type="button" class="btn-view" data-tooltip="View announcement" aria-label="View announcement" data-announcement-view data-announcement-id="${escapeAttr(id)}">
@@ -1237,9 +1338,11 @@ const tag = document.getElementById("previewTag");
             tagEl.style.color = tag.color;
             document.getElementById("viewAnnTitle").textContent = a.title || "";
             document.getElementById("viewAnnBody").textContent = a.body || "";
+            const vImg = document.getElementById("viewAnnImg");
+            if (a.imageUrl) { vImg.src = `${API_BASE_URL}${a.imageUrl}`; vImg.style.display = "block"; } else { vImg.removeAttribute("src"); vImg.style.display = "none"; }
             document.getElementById("viewAnnPostedBy").textContent = formatPostedByRole(a.postedByRole);
             document.getElementById("viewAnnDate").textContent = a.createdAt ? formatDraftWhen(a.createdAt) : "—";
-            document.getElementById("viewAnnStatus").textContent = a.archivedAt ? "Archived (hidden from residents)" : a.isActive === false ? "Inactive (hidden from residents)" : "Active on resident bulletin board";
+            document.getElementById("viewAnnStatus").textContent = a.archivedAt ? "Archived (hidden from residents)" : a.isActive === false ? "Inactive (hidden from residents)" : a.isScheduled ? `Scheduled: appears on ${formatWhen(a.publishAt)}` : "Active on resident bulletin board";
             viewAnnModal?.classList.add("show");
         }
         function closeViewAnnouncement() {
@@ -1320,6 +1423,20 @@ const tag = document.getElementById("previewTag");
                 showDialog({ title: "Choose puroks", message: "Select at least one purok to text, or switch to All residents.", confirmLabel: "OK" });
                 return;
             }
+            if (isScheduledPost()) {
+                const at = document.getElementById("advPublishAt").value;
+                if (!at || new Date(at).getTime() < Date.now() + 60 * 1000) {
+                    showDialog({ title: "Pick a time", message: "Choose a scheduled date and time that is at least a minute from now.", confirmLabel: "OK" });
+                    return;
+                }
+                document.getElementById("publishConfirmTitle").textContent = "Schedule this announcement?";
+                document.getElementById("publishConfirmText").textContent = `It stays hidden from residents until ${formatWhen(at)}, then appears on the bulletin board${document.getElementById("advSendSms")?.checked ? " and the SMS is sent" : ""}.`;
+                publishConfirmSubmitBtn.textContent = "Schedule post";
+            } else {
+                document.getElementById("publishConfirmTitle").textContent = "Post announcement now?";
+                document.getElementById("publishConfirmText").textContent = "This advisory will be visible on the resident bulletin board right away.";
+                publishConfirmSubmitBtn.textContent = "Post announcement";
+            }
             publishConfirmModal?.classList.add("show");
         }
 
@@ -1349,6 +1466,10 @@ const tag = document.getElementById("previewTag");
             }
             btnPublish.disabled = true;
             try {
+                let imageFileId = null;
+                if (advPicture) imageFileId = await uploadAnnouncementImage(advPicture.blob);
+                const scheduled = isScheduledPost();
+                const publishAtValue = scheduled ? new Date(document.getElementById("advPublishAt").value).toISOString() : null;
                 const response = await fetch(`${API_BASE_URL}/admin/announcements`, {
                     method: "POST",
                     headers: {
@@ -1360,27 +1481,32 @@ const tag = document.getElementById("previewTag");
                         title: titleInput.value.trim(),
                         body: contentInput.value.trim(),
                         sendSms: Boolean(document.getElementById("advSendSms")?.checked),
-                        smsPuroks: selectedSmsPuroks()
+                        smsPuroks: selectedSmsPuroks(),
+                        imageFileId,
+                        publishAt: publishAtValue
                     })
                 });
                 const result = await response.json();
                 if (!response.ok || !result.ok) {
                     throw new Error(result.message || result.detail || "Unable to post announcement.");
                 }
-                titleInput.value = "";
-                contentInput.value = "";
-                updatePreview();
-                if (currentDraftId) {
-                    try { await adminFetch(`/admin/announcement-drafts/${encodeURIComponent(currentDraftId)}`, { method: "DELETE" }); } catch (_e) { /* draft cleanup is best-effort */ }
-                    currentDraftId = null;
-                    setFormHeading();
+                // Published: the compose popup closes by itself (this also clears its fields).
+                const publishedDraftId = currentDraftId;
+                closeFormModal();
+                if (publishedDraftId) {
+                    try { await adminFetch(`/admin/announcement-drafts/${encodeURIComponent(publishedDraftId)}`, { method: "DELETE" }); } catch (_e) { /* draft cleanup is best-effort */ }
                     await loadDraftsTable();
                 }
                 await loadAnnouncementsTable();
+                document.getElementById("publishSuccessTitle").textContent = scheduled ? "Announcement scheduled" : "Announcement posted";
                 const okText = document.getElementById("publishSuccessText");
                 if (okText) {
-                    const base = "Your advisory was posted successfully and is now visible on the resident bulletin board.";
-                    okText.textContent = result.sms?.requested
+                    const base = scheduled
+                        ? `Your advisory is scheduled. It will appear on the resident bulletin board on ${formatWhen(publishAtValue)}.`
+                        : "Your advisory was posted successfully and is now visible on the resident bulletin board.";
+                    okText.textContent = scheduled
+                        ? (result.sms?.requested ? `${base} The SMS will be sent at that time.` : base)
+                        : result.sms?.requested
                         ? (result.sms.queued > 0 ? `${base} SMS is being sent to ${result.sms.queued} head(s) of family.` : `${base} ${result.sms.message || "No SMS was sent (no valid numbers)."}`)
                         : base;
                 }

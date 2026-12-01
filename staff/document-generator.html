@@ -253,6 +253,20 @@
         .bc-row .val { flex: 1; }
         .bc-row .val.strong { font-weight: 700; }
         .bc-photo { left: 6.34in; top: 3.33in; width: 1.47in; height: 1.42in; border: 1px solid #000; z-index: 2; }
+        .bc-photo img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .cc-photo { display: inline-block; width: 2in; height: 2in; object-fit: cover; border: 1px solid #000; vertical-align: middle; }
+        .photo-field { display: flex; gap: 0.9rem; align-items: center; }
+        #photoBox { width: 88px; height: 88px; flex: none; border: 2px dashed #cbd5e1; border-radius: 10px; background: #f8fafc; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 0.7rem; color: var(--text-muted); overflow: hidden; }
+        #photoBox img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        #photoBox.invalid { border-color: #dc2626; background: #fef2f2; }
+        .photo-btns { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+        .photo-btns button { font: inherit; font-size: 0.8rem; font-weight: 600; padding: 0.4rem 0.75rem; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; }
+        .cam-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.65); display: none; align-items: center; justify-content: center; z-index: 3000; padding: 1rem; }
+        .cam-overlay.show { display: flex; }
+        .cam-card { background: #fff; border-radius: 14px; padding: 1.1rem; width: min(92vw, 420px); }
+        .cam-frame { position: relative; width: 100%; aspect-ratio: 1 / 1; background: #0f172a; border-radius: 10px; overflow: hidden; }
+        .cam-frame video { width: 100%; height: 100%; object-fit: cover; display: block; transform: scaleX(-1); }
+        .cam-frame::after { content: ""; position: absolute; inset: 12%; border: 2px dashed rgba(255,255,255,.7); border-radius: 8px; pointer-events: none; }
         .bc-thumb {
             top: 5.14in; width: 0.97in; height: 0.86in; border: 1px solid #000; z-index: 2;
             display: flex; align-items: center; justify-content: center; text-align: center;
@@ -489,6 +503,24 @@
                     <input type="text" id="signatoryTitle" value="" placeholder="Loading from Barangay Information…" oninput="updatePreview()">
                 </div>
 
+                <div class="form-group" id="photoGroup" style="display:none;">
+                    <label>2x2 Photo<span class="req">*</span></label>
+                    <div class="photo-field">
+                        <div id="photoBox" tabindex="-1">No photo</div>
+                        <div>
+                            <div class="photo-btns">
+                                <button type="button" id="photoCamBtn">📷 Take photo</button>
+                                <button type="button" id="photoUploadBtn">Upload</button>
+                                <button type="button" id="photoClearBtn" style="display:none;">Remove</button>
+                            </div>
+                            <p class="field-hint" id="photoHint">Printed in the photo box. Loaded automatically from the resident's profile when there is one.</p>
+                        </div>
+                    </div>
+                    <input type="hidden" id="docPhotoFlag">
+                    <input type="file" id="photoFileInput" accept="image/*" style="display:none;">
+                    <label id="savePhotoWrap" style="display:none; margin-top:.6rem; font-size:.8rem; font-weight:500; text-transform:none; color:var(--text-main,#334155);"><input type="checkbox" id="savePhotoToProfile" style="width:auto; margin-right:.4rem;">Also save this photo to the resident's profile</label>
+                </div>
+
                 <div id="missingNotice" role="alert"></div>
                 <button class="btn-generate" id="btnPrint" type="button" onclick="printDocument()">
                     🖨️ Print Document
@@ -521,7 +553,7 @@
                             <div class="bc-row"><span class="lbl">Purpose</span><span class="sep">:</span><span class="val strong"><span class="u-val keep-case" id="previewPurpose">[PURPOSE]</span></span></div>
                         </div>
 
-                        <div class="bc-photo"></div>
+                        <div class="bc-photo" id="previewPhotoBox"></div>
                         <div class="bc-thumb" style="left: 5.86in;">Left Thumb Mark</div>
                         <div class="bc-thumb" style="left: 6.99in;">Right Thumb Mark</div>
                         <div class="bc-sig">Signature</div>
@@ -583,6 +615,18 @@
             </div>
         </div>
     </main>
+
+    <div id="camModal" class="cam-overlay" role="dialog" aria-modal="true" aria-label="Take a 2x2 photo">
+        <div class="cam-card">
+            <h2 style="font-size:1.05rem;margin-bottom:.6rem;">Take 2x2 photo</h2>
+            <div class="cam-frame"><video id="camVideo" autoplay playsinline muted></video></div>
+            <p class="field-hint" id="camMsg">Ask the resident to face the camera, centered in the frame.</p>
+            <div style="display:flex;gap:.6rem;justify-content:flex-end;margin-top:.8rem;">
+                <button type="button" class="modal-btn modal-btn-cancel" id="camCancel">Cancel</button>
+                <button type="button" class="modal-btn modal-btn-confirm" id="camShoot">Capture</button>
+            </div>
+        </div>
+    </div>
 
     <div id="logoutModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="logoutModalTitle">
         <div class="modal-card">
@@ -743,7 +787,8 @@ const MONTHS = ["January","February","March","April","May","June","July","August
         let customFieldIds = [];         // placeholder keys that have an input box right now
         let customBuiltFor = "";         // which template the current boxes/body were built for
         let customKeys = [];
-        const AUTO_KEYS = ["DATE_ISSUED", "DAY", "ORDINAL", "MONTH", "YEAR", "SIGNATORY_NAME", "SIGNATORY_TITLE"];
+        const PHOTO_KEYS = new Set(["PHOTO", "PHOTO_2X2", "PICTURE", "ID_PHOTO", "IMAGE"]);   // {{PHOTO}} in an uploaded Word template prints the 2x2 photo
+        const AUTO_KEYS = ["DATE_ISSUED", "DAY", "ORDINAL", "MONTH", "YEAR", "SIGNATORY_NAME", "SIGNATORY_TITLE", ...PHOTO_KEYS];
         const INPUT_LABELS = { FULL_NAME: "Full Name", ADDRESS: "Address", PURPOSE: "Purpose", DATE_OF_BIRTH: "Date of Birth",
                                PLACE_OF_BIRTH: "Place of Birth", CIVIL_STATUS: "Civil Status", GENDER: "Gender" };
         const ALLOWED_TAGS = new Set(["P","BR","STRONG","B","EM","I","U","H1","H2","H3","H4","H5","H6","UL","OL","LI","TABLE","THEAD","TBODY","TR","TD","TH","SPAN","DIV","SUP","SUB"]);
@@ -869,6 +914,12 @@ const MONTHS = ["January","February","March","April","May","June","July","August
             });
             $("customBody").querySelectorAll(".ph").forEach((span) => {
                 const key = span.dataset.key;
+                if (PHOTO_KEYS.has(key)) {
+                    span.textContent = "";
+                    if (docPhoto.dataUrl) { const img = document.createElement("img"); img.className = "cc-photo"; img.alt = "2x2 photo"; img.src = docPhoto.dataUrl; span.appendChild(img); }
+                    else span.textContent = "[PHOTO]";
+                    return;
+                }
                 span.textContent = vals[key] || `[${key.replace(/_/g, " ")}]`;
                 span.style.textTransform = key === "FULL_NAME" ? "uppercase" : "none";
             });
@@ -926,6 +977,7 @@ const MONTHS = ["January","February","March","April","May","June","July","August
         function requiredFields() {
             const isClearance = $("docType").value === "Barangay Clearance";
             const common = [["issueDate", "Date of Issue"], ["signatoryName", "Signatory"], ["signatoryTitle", "Signatory Title"]];
+            if (photoApplies()) common.push(["docPhotoFlag", "2x2 Photo"]);
             if (isCustomType()) return customFieldIds.map((k) => ["cf_" + k, prettyKey(k)]).concat(common);
             const list = isClearance
                 ? [["resName", "Full Name"], ["resAddress", "Address"], ["resDateOfBirth", "Date of Birth"],
@@ -950,6 +1002,7 @@ const MONTHS = ["January","February","March","April","May","June","July","August
             document.body.classList.toggle("print-blocked", missing.length > 0);   // also blocks Ctrl+P (no visual change on screen)
 
             ALL_REQUIRED_IDS.concat(customFieldIds.map((k) => "cf_" + k)).forEach((id) => $(id)?.classList.remove("invalid"));
+            $("photoBox")?.classList.toggle("invalid", printAttempted && missing.some(([id]) => id === "docPhotoFlag"));
             if (printAttempted && missing.length) {
                 missing.forEach(([id]) => $(id)?.classList.add("invalid"));
                 if (box) {
@@ -998,14 +1051,14 @@ const MONTHS = ["January","February","March","April","May","June","July","August
             printAttempted = true;
             const missing = refreshPrintState();
             if (missing.length) {   // never print an incomplete document; now show what is missing
-                const first = $(missing[0][0]);
+                const first = $(missing[0][0] === "docPhotoFlag" ? "photoBox" : missing[0][0]);
                 if (first) { first.scrollIntoView({ block: "center", behavior: "smooth" }); first.focus({ preventScroll: true }); }
                 return;
             }
             printAttempted = false;
             const btn = $("btnPrint");
             if (btn) btn.disabled = true;   // no double clicks while the status updates
-            try { await markLinkedRequestProcessing(); }
+            try { await markLinkedRequestProcessing(); await savePhotoToProfileIfAsked(); }
             finally { if (btn) btn.disabled = false; }
             window.print();
         }
@@ -1018,6 +1071,7 @@ const MONTHS = ["January","February","March","April","May","June","July","August
             const sigTitle = $("signatoryTitle").value.trim() || "[SIGNATORY TITLE]";
             document.title = `${$("docType").value} | SerbisyoBurgos`;
             refreshPrintState();
+            updatePhotoField();
             if (isCustomType()) { updateCustomPreview(issue, sigName, sigTitle); return; }
 
             if (isClearance) {
@@ -1145,6 +1199,9 @@ const MONTHS = ["January","February","March","April","May","June","July","August
             }
 
             fillCustomFields(r, req);
+            linkedResidentUserId = r.id || "";
+            if (r.photoUrl) loadProfilePhoto(r.photoUrl);
+            else if (linkedResidentUserId) $("photoHint").textContent = "This resident has no photo on file yet. Take or upload one; you can also save it to their profile.";
 
             // Name: used by both certificate types
             if (r.fullName) {
@@ -1194,6 +1251,99 @@ const MONTHS = ["January","February","March","April","May","June","July","August
             }
             showPrefillNotice(relevant.length ? "warn" : "ok", html);
         }
+
+        // ---- 2x2 photo: from the resident profile, or taken / uploaded at the counter (walk-ins) ----
+        const docPhoto = { dataUrl: "", blob: null, fromProfile: false };
+        let linkedResidentUserId = "";
+        const PHOTO_PX = 600;           // saved square size (2x2 in at ~300 dpi)
+        const PHOTO_MAX_BYTES = 8 * 1024 * 1024;
+        function staffToken() { try { return JSON.parse(sessionStorage.getItem("adminAuth") || "{}")?.session?.accessToken || ""; } catch (_e) { return ""; } }
+        function photoApplies() {
+            if (isCustomType()) return customKeys.some((k) => PHOTO_KEYS.has(k));
+            return $("docType").value === "Barangay Clearance";
+        }
+        function updatePhotoField() {
+            const applies = photoApplies();
+            $("photoGroup").style.display = applies ? "block" : "none";
+            $("docPhotoFlag").value = docPhoto.dataUrl ? "1" : "";
+            const box = $("photoBox"); box.textContent = "No photo";
+            if (docPhoto.dataUrl) { const img = document.createElement("img"); img.alt = "2x2 photo"; img.src = docPhoto.dataUrl; box.textContent = ""; box.appendChild(img); }
+            $("photoClearBtn").style.display = docPhoto.dataUrl ? "" : "none";
+            $("photoCamBtn").textContent = docPhoto.dataUrl ? "📷 Retake" : "📷 Take photo";
+            $("savePhotoWrap").style.display = linkedResidentUserId && docPhoto.blob && !docPhoto.fromProfile ? "block" : "none";
+            const pv = $("previewPhotoBox");
+            if (pv) { pv.textContent = ""; if (docPhoto.dataUrl) { const img = document.createElement("img"); img.alt = "2x2 photo"; img.src = docPhoto.dataUrl; pv.appendChild(img); } }
+        }
+        // Crop to a centred square and shrink, so every photo prints the same no matter the camera or file.
+        function squareJpeg(source, w, h) {
+            const side = Math.min(w, h), canvas = document.createElement("canvas");
+            canvas.width = canvas.height = Math.min(PHOTO_PX, side);
+            canvas.getContext("2d").drawImage(source, (w - side) / 2, (h - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
+            return new Promise((resolve) => canvas.toBlob((blob) => resolve({ blob, dataUrl: canvas.toDataURL("image/jpeg", 0.9) }), "image/jpeg", 0.9));
+        }
+        async function setPhotoFromBlob(blob, fromProfile) {
+            const url = URL.createObjectURL(blob);
+            try {
+                const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = () => reject(new Error("That file is not a readable image.")); i.src = url; });
+                const out = await squareJpeg(img, img.naturalWidth, img.naturalHeight);
+                docPhoto.blob = out.blob; docPhoto.dataUrl = out.dataUrl; docPhoto.fromProfile = Boolean(fromProfile);
+            } finally { URL.revokeObjectURL(url); }
+            updatePreview();
+        }
+        async function loadProfilePhoto(photoUrl) {
+            try {
+                const res = await fetch(`${API_BASE_URL}${photoUrl}`, { headers: { Authorization: `Bearer ${staffToken()}` } });
+                if (!res.ok) throw new Error("not found");
+                await setPhotoFromBlob(await res.blob(), true);
+                $("photoHint").textContent = "Loaded from the resident's profile. Retake or upload to use a different photo for this document.";
+            } catch (_e) {
+                $("photoHint").textContent = "The saved profile photo could not be loaded. Take or upload a photo instead.";
+            }
+        }
+        async function savePhotoToProfileIfAsked() {
+            if (!$("savePhotoToProfile").checked || !linkedResidentUserId || !docPhoto.blob || docPhoto.fromProfile) return;
+            try {
+                const fd = new FormData(); fd.append("file", docPhoto.blob, "photo.jpg");
+                const res = await fetch(`${API_BASE_URL}/staff/residents/${encodeURIComponent(linkedResidentUserId)}/photo`, { method: "POST", headers: { Authorization: `Bearer ${staffToken()}` }, body: fd });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || data.ok === false) throw new Error(data.message || data.error || "Upload failed.");
+                docPhoto.fromProfile = true; $("savePhotoToProfile").checked = false; updatePhotoField();
+            } catch (err) {
+                showPrefillNotice("warn", `The photo is on the document but could not be saved to the resident's profile (${escHtml(err.message || "network problem")}).`);
+            }
+        }
+        $("photoUploadBtn").addEventListener("click", () => $("photoFileInput").click());
+        $("photoFileInput").addEventListener("change", async () => {
+            const file = $("photoFileInput").files[0]; $("photoFileInput").value = "";
+            if (!file) return;
+            if (!/^image\//.test(file.type)) { showPrefillNotice("warn", "Please choose an image file (JPEG, PNG or WebP)."); return; }
+            if (file.size > PHOTO_MAX_BYTES) { showPrefillNotice("warn", "That photo is too large (max 8MB)."); return; }
+            try { await setPhotoFromBlob(file, false); } catch (e) { showPrefillNotice("warn", escHtml(e.message)); }
+        });
+        $("photoClearBtn").addEventListener("click", () => { docPhoto.dataUrl = ""; docPhoto.blob = null; docPhoto.fromProfile = false; $("savePhotoToProfile").checked = false; updatePreview(); });
+
+        let camStream = null;
+        function closeCamera() { if (camStream) camStream.getTracks().forEach((t) => t.stop()); camStream = null; $("camVideo").srcObject = null; $("camModal").classList.remove("show"); }
+        $("photoCamBtn").addEventListener("click", async () => {
+            if (!navigator.mediaDevices?.getUserMedia) {   // plain-HTTP pages and old browsers have no live camera: use the device's camera app instead
+                $("photoFileInput").setAttribute("capture", "user"); $("photoFileInput").click(); return;
+            }
+            $("camMsg").textContent = "Ask the resident to face the camera, centered in the frame.";
+            $("camModal").classList.add("show");
+            try {
+                camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
+                $("camVideo").srcObject = camStream;
+            } catch (_e) { $("camMsg").textContent = "Camera is not available or permission was denied. Close this and use Upload instead."; }
+        });
+        $("camCancel").addEventListener("click", closeCamera);
+        $("camShoot").addEventListener("click", async () => {
+            const v = $("camVideo");
+            if (!camStream || !v.videoWidth) return;
+            const out = await squareJpeg(v, v.videoWidth, v.videoHeight);   // the preview is mirrored, the saved photo is not
+            docPhoto.blob = out.blob; docPhoto.dataUrl = out.dataUrl; docPhoto.fromProfile = false;
+            closeCamera(); updatePreview();
+        });
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeCamera(); });
 
         // Initialize: default the issue date to today, then render.
         window.onload = async () => {

@@ -459,6 +459,7 @@
             const r = String(role || "").trim().toLowerCase();
             if (r === "resident") return "Resident";
             if (r === "staff") return "Barangay Secretary";
+            if (r === "admin") return "Barangay Administrator";
             if (r === "system-admin") return "System Admin";
             return r ? String(role) : "User";
         }
@@ -467,6 +468,7 @@
             const r = String(role || "").trim().toLowerCase();
             if (r === "resident") return "background:#f0fdf4;color:#166534;";
             if (r === "staff") return "background:#fff7ed;color:#c2410c;";
+            if (r === "admin") return "background:#eff6ff;color:#1d4ed8;";
             if (r === "system-admin") return "background:#faf5ff;color:#7e22ce;";
             return "background:#f1f5f9;color:#475569;";
         }

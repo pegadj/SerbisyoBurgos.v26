@@ -290,6 +290,12 @@
         
         .action-btn { background: none; border: 1px solid #e2e8f0; padding: 6px 12px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer; color: var(--text-main); transition: 0.2s; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
         .action-btn:hover { border-color: var(--brand-green); color: var(--brand-green); }
+        .btn-rate { background: #f59e0b; color: #fff; border: none; }
+        .btn-rate:hover { background: #d97706; color: #fff; }
+        .rated-note { font-size: 0.78rem; color: #92400e; display: flex; flex-direction: column; align-items: flex-end; text-align: right; max-width: 190px; line-height: 1.35; }
+        .rated-note .rated-stars { color: #f59e0b; letter-spacing: 1px; font-size: 0.95rem; }
+        .rate-banner { display: none; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 0.85rem 1.1rem; border-radius: 12px; margin-bottom: 1.1rem; font-size: 0.9rem; }
+        .rate-banner.show { display: flex; }
         .btn-repeat { background: var(--brand-green); color: white; border: none; }
         .btn-repeat:hover { background: #15803d; color: white; }
 
@@ -368,7 +374,16 @@
             </div>
         </section>
 
+        <div id="ratePrompt" class="rate-banner" role="status">
+            <span id="ratePromptText">How was our service? Rate your completed transactions.</span>
+            <button type="button" id="ratePromptBtn" class="action-btn btn-rate">Rate now</button>
+        </div>
+
         <h2 style="font-size: 1.1rem; font-weight: 700; color: var(--brand-dark); margin-bottom: 1.25rem;">Recent Activity</h2>
+
+        <div id="archiveBar" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:1.25rem;font-size:0.88rem;line-height:1.45;background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:12px;padding:12px 16px;">
+            <span id="archiveNote"><b>Notice:</b> Completed, rejected and cancelled requests and appointments are removed from your list 30 days after they were finished. Please note your reference number if you will need it later.</span>
+        </div>
 
         <div class="history-card">
             <div class="history-header">
@@ -434,6 +449,7 @@
     <script src="../shared/live-refresh.js"></script>
     <script src="../shared/maintenance-check.js"></script>
     <script src="../shared/resident-auth-guard.js"></script>
+    <script src="../shared/service-rating.js"></script>
     <script src="../shared/resident-sidebar-profile.js"></script>
     <script src="../shared/resident-profile-modal.js"></script>
     <script>
@@ -602,6 +618,17 @@
             }
         }
 
+        // "Rate this service" for a completed item, or the stars the resident already gave.
+        function ratingActionHtml(kind, id, label, status, rating) {
+            if (rating && rating.stars) {
+                const n = Math.max(1, Math.min(5, Number(rating.stars)));
+                const fb = rating.comment ? `<span style="color:#64748b;">${escapeHtml(String(rating.comment).slice(0, 80))}${rating.comment.length > 80 ? "…" : ""}</span>` : "";
+                return `<div class="rated-note"><span class="rated-stars" aria-label="You rated ${n} out of 5">${"\u2605".repeat(n)}${"\u2606".repeat(5 - n)}</span><span>Thanks for your feedback</span>${fb}</div>`;
+            }
+            if (status !== "Completed" || !id) return "";
+            return `<button type="button" class="action-btn btn-rate" data-rate-kind="${kind}" data-rate-id="${escapeHtml(id)}" data-rate-label="${encodeURIComponent(label)}" title="Tell us how the service was">\u2605 Rate service</button>`;
+        }
+
         async function loadHistory(opts) {
             const silent = !!(opts && opts.silent === true); // background refresh: no "Loading…", no error flash
             const container = document.getElementById("historyList");
@@ -617,9 +644,15 @@
                     throw new Error(result?.message || "Unable to load history.");
                 }
 
+                const archiveNote = document.getElementById("archiveNote");
+                const days = Number(result.archiveDays) || 30;
+                if (archiveNote) {
+                    archiveNote.innerHTML = `<b>Notice:</b> Completed, rejected and cancelled requests and appointments are removed from your list ${days} days after they were finished. Please note your reference number if you will need it later.`;
+                }
+
                 if (!result.items.length) {
                     container.innerHTML =
-                        '<p style="text-align:center; padding:2rem; color:#64748b;">No service requests or appointments yet.</p>';
+                        '<p style="text-align:center; padding:2rem; color:#64748b;">No service requests or appointments to show.</p>';
                     return;
                 }
 
@@ -654,7 +687,8 @@
                                         <small>Submitted</small>
                                     </div>
                                     <div>${docs}</div>
-                                    <div style="display:flex; justify-content:flex-end; padding-right:8px;">
+                                    <div style="display:flex; justify-content:flex-end; align-items:center; gap:8px; flex-wrap:wrap; padding-right:8px;">
+                                        ${ratingActionHtml("request", r.id, labelPlain, r.status, entry.rating)}
                                         <button type="button" class="action-btn btn-repeat" data-repeat-kind="request" data-repeat-label="${labelAttr}" data-repeat-purpose="${purposeAttr}" title="Request this service again">
                                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                                 <path d="M17 1l4 4-4 4"></path>
@@ -695,7 +729,8 @@
                                     <small>Booked ${created}</small>
                                 </div>
                                 <div><span style="font-size:0.78rem;color:#94a3b8;">No uploads</span></div>
-                                <div style="display:flex; justify-content:flex-end; padding-right:8px;">
+                                <div style="display:flex; justify-content:flex-end; align-items:center; gap:8px; flex-wrap:wrap; padding-right:8px;">
+                                    ${ratingActionHtml("appointment", a.id, String(a.category || getAppointmentPurposeLabel(a.purpose) || "Appointment"), a.status, entry.rating)}
                                     <button type="button" class="action-btn btn-repeat" data-repeat-kind="appointment" data-repeat-appointment="${repeatPayload}" title="Book this appointment again">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                             <path d="M17 1l4 4-4 4"></path>
@@ -711,6 +746,18 @@
                     .join("");
 
                 container.innerHTML = rowsHtml;
+
+                // Gentle reminder when completed services are still waiting for a rating.
+                const waiting = result.items.filter((e) => {
+                    const row = e.kind === "request" ? e.request : e.appointment;
+                    return row && row.status === "Completed" && !e.rating;
+                });
+                const banner = document.getElementById("ratePrompt");
+                if (banner) {
+                    banner.classList.toggle("show", waiting.length > 0);
+                    const t = document.getElementById("ratePromptText");
+                    if (t) t.textContent = waiting.length === 1 ? "How was our service? You have 1 completed transaction waiting for your rating." : `How was our service? You have ${waiting.length} completed transactions waiting for your rating.`;
+                }
             } catch (_err) {
                 if (silent) return; // background refresh: keep what is on screen
                 if (!silent) {
@@ -724,6 +771,18 @@
         if (window.SB_LIVE) SB_LIVE.watch(() => loadHistory({ silent: true }));
 
         document.getElementById("historyList")?.addEventListener("click", historyListClickHandler);
+        function openRatingFromButton(btn) {
+            if (!btn || !window.SBServiceRating) return;
+            window.SBServiceRating.open({
+                kind: btn.dataset.rateKind,
+                relatedId: btn.dataset.rateId,
+                label: decodeURIComponent(btn.dataset.rateLabel || ""),
+                onSaved: () => { void loadHistory({ silent: true }); }
+            });
+        }
+        document.getElementById("historyList")?.addEventListener("click", (event) => openRatingFromButton(event.target.closest("[data-rate-id]")));
+        document.addEventListener("sb:rating-saved", () => { void loadHistory({ silent: true }); });   // the automatic pop-up saved a rating
+        document.getElementById("ratePromptBtn")?.addEventListener("click", () => openRatingFromButton(document.querySelector("#historyList [data-rate-id]")));
 
         window.onload = loadHistory;
 

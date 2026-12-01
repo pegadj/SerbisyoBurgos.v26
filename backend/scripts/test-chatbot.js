@@ -17,6 +17,12 @@ const DELAY = delayArg ? Number(delayArg.split('=')[1]) : 5000;
 
 const CASES = [
   // --- in scope, English
+  // --- about Barangay Burgos itself (needs: node scripts/seed-barangay-knowledge.js)
+  { q: 'Where is Barangay Burgos?', expect: 'answer', lang: 'en' },
+  { q: 'Saan ang Barangay Burgos?', expect: 'answer', lang: 'tl' },
+  { q: 'Why is the town called San Marcelino?', expect: 'answer', lang: 'en' },
+  { q: 'Who is the barangay captain of Burgos?', expect: 'no_match', lang: 'en' }, // becomes "answer" once officials are filled in barangayProfile.js
+  { q: 'Who is the mayor of Manila?', expect: 'off_topic', lang: 'en' },
   { q: 'What time is the barangay hall open?', expect: 'answer', lang: 'en' },
   { q: 'How do I track my request?', expect: 'answer', lang: 'en' },
   { q: 'How do I cancel my appointment?', expect: 'answer', lang: 'en' },

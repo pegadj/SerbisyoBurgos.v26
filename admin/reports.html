@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://serbisyoburgos-ver-26.onrender.com https://sb-draft1.onrender.com https://images.unsplash.com http://localhost:4000 http://127.0.0.1:4000; connect-src 'self' https://serbisyoburgos-ver-26.onrender.com https://sb-draft1.onrender.com http://localhost:4000 http://127.0.0.1:4000; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports | Admin Portal</title>
+    <link rel="manifest" href="../manifest.webmanifest">
+    <meta name="theme-color" content="#043d2e">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="SerbisyoBurgos">
+    <link rel="apple-touch-icon" href="../asset/icons/apple-touch-icon.png">
+    <script src="../shared/pwa.js" defer></script>
+    <link rel="icon" type="image/png" href="../asset/logo.png">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --brand-green: #16a34a;
+            --brand-dark: #043d2e;
+            --bg-light: #f8fafc;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --sidebar-width: 260px;
+            --white: #ffffff;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg-light); color: var(--text-main); display: flex; min-height: 100vh; }
+
+        /* SIDEBAR NAVIGATION */
+        aside {
+            width: var(--sidebar-width);
+            height: 100vh;
+            background: white;
+            border-right: 1px solid #e2e8f0;
+            position: fixed;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+        }
+
+        .sidebar-header {
+            padding: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 700;
+            color: var(--brand-dark);
+            font-size: 1.25rem;
+        }
+
+        .sidebar-header img {
+            width: 32px;
+            border-radius: 50%;
+            background: white;
+            padding: 3px;
+            border: 3px solid var(--brand-dark);
+        }
+        nav { flex-grow: 1; padding: 1rem; }
+
+        .nav-logo { display: flex; align-items: center; gap: 12px; margin-bottom: 2.5rem; text-decoration: none; }
+        .nav-logo img { height: 35px; }
+        .nav-logo span { font-weight: 700; color: var(--brand-dark); font-size: 1.25rem; }
+
+        nav { flex: 1; }
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 0.75rem 1rem;
+            text-decoration: none;
+            color: var(--text-muted);
+            border-radius: 10px;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .nav-item:hover, .nav-item.active {
+            background: #f0fdf4;
+            color: var(--brand-green);
+        }
+
+        .nav-item svg { width: 20px; height: 20px; }
+
+        .sidebar-footer {
+            padding: 1.5rem;
+            border-top: 1px solid #f1f5f9;
+            margin-top: auto;
+        }
+
+        .logout-btn {
+            width: 100%;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #fff1f2;
+            color: #e11d48;
+            border-radius: 12px;
+            font-weight: 600;
+            text-decoration: none;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+            border: none;
+            margin-top: 10px;
+        }
+
+        .logout-btn:hover {
+            background: #ffe4e6;
+        }
+
+        /* Sidebar theme */
+        aside {
+            background: #5f9632;
+            border-right: 1px solid rgba(4, 61, 46, 0.18);
+        }
+        .sidebar-header {
+            padding: 1.75rem 1.25rem 1.25rem;
+            flex-direction: column;
+            justify-content: center;
+            gap: 0.75rem;
+            color: white;
+            font-weight: 800;
+            text-align: center;
+        }
+        .sidebar-header img {
+            width: 54px !important;
+            height: 54px !important;
+            object-fit: contain;
+        }
+        .nav-item { color: rgba(255, 255, 255, 0.9); }
+        .nav-item:hover, .nav-item.active { background: #426c22; color: white; }
+        .nav-item:hover:not(.active) { background: #4f7f29; }
+        .logout-btn { background: rgba(255, 255, 255, 0.14); color: white; }
+        .logout-btn:hover,
+        .logout-btn:focus-visible { background: #b91c1c; }
+        .sidebar-footer { border-top-color: rgba(255, 255, 255, 0.18); }
+
+        /* MAIN CONTENT AREA */
+        main {
+            margin-left: var(--sidebar-width);
+            flex: 1;
+            padding: 2rem;
+        }
+
+        /* HEADER & USER PROFILE */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: var(--white);
+            padding: 6px 16px 6px 6px;
+            border-radius: 30px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .user-avatar {
+            width: 35px;
+            height: 35px;
+            background: var(--brand-green);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+        }
+
+        /* DASHBOARD CARDS */
+        .card {
+            background: #ffffff; /* Changed to pure white */
+            padding: 1.5rem;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0; /* Use a standard light border */
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .filter-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .search-input {
+            flex: 1;
+            padding: 10px 15px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background: #ffffff; /* Changed to white */
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+.search-input:focus, .search-bar:focus {
+            border-color: var(--brand-green) !important;
+        }
+
+        .select-filter {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background: #ffffff; /* Changed to white */
+            min-width: 150px;
+        }
+
+        .page-title {
+            color: var(--brand-dark); font-weight: 800; font-size: 1.75rem;
+        }
+
+        .page-subtitle {
+            color: var(--text-muted); font-size: 0.9rem;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        th {
+            background: #ffffff; /* Removed the beige background[cite: 1, 2] */
+            color: var(--text-muted); /* Using your root muted color */
+            font-weight: 600;
+            text-align: left;
+            padding: 15px;
+            font-size: 0.85rem;
+            border-bottom: 2px solid #f1f5f9;
+        }
+
+        td {
+            padding: 15px;
+            border-bottom: 1px solid #f9f9f9;
+            font-size: 0.9rem;
+            color: #444;
+        }
+
+        .badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            display: inline-block;
+        }
+
+.badge-update {
+            background: #e1f0ff;
+            color: #3b82f6;
+            border: 1px solid #bfdbfe;
+        }
+
+        .badge-rejected {
+            background: #fde2e2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+        }
+
+        /* Badge color types */
+        .badge-status-update {
+            background: #dbeafe;
+            color: #2563eb;
+            border: 1px solid #bfdbfe;
+        }
+
+        .badge-completed-request {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+        }
+
+        .badge-rejected-request {
+            background: #fde2e2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+        }
+
+        .badge-updated-slots {
+            background: #fef3c7;
+            color: #a16207;
+            border: 1px solid #fde68a;
+        }
+
+        .badge-printed-document {
+            background: #ede9fe;
+            color: #7c3aed;
+            border: 1px solid #ddd6fe;
+        }
+
+        .badge-updated-record {
+            background: #dbeafe;
+            color: #1e40af;
+            border: 1px solid #bfdbfe;
+        }
+
+        .badge-archived-record {
+            background: #ffedd5;
+            color: #c2410c;
+            border: 1px solid #fed7aa;
+        }
+
+        .badge-deleted-record {
+            background: #fde2e2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+        }
+
+        #auditPageSummary { font-size: 0.85rem; color: var(--text-muted); margin: 1rem 0 0.65rem; }
+        #auditPagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem; margin-top: 0.25rem; }
+        .audit-pag-btn {
+            padding: 0.45rem 0.95rem;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            background: #fff;
+            font-weight: 600;
+            font-size: 0.85rem;
+            color: #334155;
+            cursor: pointer;
+        }
+        .audit-pag-btn:hover:not(:disabled) { background: #f8fafc; border-color: #cbd5e1; }
+        .audit-pag-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .audit-pag-meta { font-size: 0.85rem; color: #475569; font-weight: 600; }
+
+        /* Logout confirmation modal */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1200;
+            padding: 1rem;
+            opacity: 0;
+            transition: opacity 0.22s ease;
+        }
+        .modal-overlay.show { display: flex; opacity: 1; }
+        .confirm-modal {
+            width: 100%;
+            max-width: 430px;
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 1.25rem;
+            box-shadow: 0 18px 34px rgba(2, 6, 23, 0.25);
+            transform: translateY(8px) scale(0.98);
+            opacity: 0;
+            transition: transform 0.22s ease, opacity 0.22s ease;
+        }
+        .modal-overlay.show .confirm-modal { transform: translateY(0) scale(1); opacity: 1; }
+        .confirm-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.65rem;
+            margin-top: 1.2rem;
+        }
+        .btn-cancel {
+            background: #f1f5f9;
+            border: none;
+            border-radius: 8px;
+            padding: 0.6rem 0.95rem;
+            font-weight: 600;
+            color: #334155;
+            cursor: pointer;
+        }
+        .btn-confirm {
+            background: var(--brand-green);
+            border: none;
+            border-radius: 8px;
+            padding: 0.6rem 0.95rem;
+            font-weight: 600;
+            color: #fff;
+            cursor: pointer;
+        }
+        .btn-confirm.danger { background: #dc2626; }
+
+        /* SMS log additions */
+        .sms-badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:0.75rem; font-weight:700; white-space:nowrap; }
+        .sms-badge-sent { background:#dcfce7; color:#166534; }
+        .sms-badge-failed { background:#fee2e2; color:#991b1b; }
+        .sms-stats { display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap; }
+        .sms-stat { background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:10px 16px; cursor:pointer; text-align:left; font-family:inherit; }
+        .sms-stat strong { display:block; font-size:1.35rem; line-height:1.2; }
+        .sms-stat span { font-size:0.75rem; color:#64748b; }
+        .sms-stat.sent strong { color:#166534; } .sms-stat.failed strong { color:#991b1b; }
+        .sms-stat:focus-visible { outline:2px solid #1d4ed8; outline-offset:2px; }
+        .sms-msg { white-space:pre-wrap; word-break:break-word; max-width:420px; font-size:0.85rem; line-height:1.45; }
+        .sms-err { color:#b91c1c; font-size:0.78rem; margin-top:4px; word-break:break-word; }
+        .sms-sub { color:#64748b; font-size:0.78rem; }
+
+        /* ---- Reports & Analytics ---- */
+        .rp-controls { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; justify-content:space-between; margin-bottom:1.25rem; }
+        .rp-filters { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; }
+        .rp-field label { display:block; font-size:0.72rem; font-weight:600; color:#475569; margin-bottom:4px; }
+        .rp-field select, .rp-field input { padding:9px 12px; border:1px solid #d5dbe3; border-radius:8px; background:#fff; font:inherit; font-size:0.88rem; }
+        .rp-actions { display:flex; flex-wrap:wrap; gap:8px; }
+        .rp-btn { padding:10px 16px; border-radius:8px; border:1px solid #d5dbe3; background:#fff; font:inherit; font-weight:600; font-size:0.85rem; cursor:pointer; color:#0f172a; }
+        .rp-btn:hover { background:#f8fafc; }
+        .rp-btn.primary { background:var(--brand-green); border-color:var(--brand-green); color:#fff; }
+        .rp-btn.primary:hover { background:#15803d; }
+        .rp-btn:disabled { opacity:.55; cursor:not-allowed; }
+        .rp-note { font-size:0.8rem; color:#475569; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:8px; padding:9px 14px; margin-bottom:1.25rem; line-height:1.5; }
+        .rp-status { min-height:1.2rem; font-size:0.82rem; color:#475569; margin-bottom:.75rem; }
+        .rp-status.err { color:#b91c1c; }
+        .rp-kpis { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:12px; margin-bottom:1.75rem; }
+        .rp-kpi { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; box-shadow:0 1px 3px rgba(0,0,0,.05); }
+        .rp-kpi b { display:block; font-size:1.7rem; line-height:1.15; color:#0f172a; }
+        .rp-kpi span { font-size:0.78rem; color:#475569; }
+        .rp-kpi small { display:block; font-size:0.72rem; color:#64748b; margin-top:3px; }
+        .rp-section { margin:1.9rem 0 .8rem; font-size:1.05rem; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:8px; }
+        .rp-section::before { content:""; width:6px; height:20px; border-radius:3px; background:var(--brand-green); }
+        .rp-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:14px; }
+        .rp-card { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px 12px; box-shadow:0 1px 3px rgba(0,0,0,.05); position:relative; }
+        .rp-card h3 { font-size:0.9rem; margin:0 0 8px; color:#0f172a; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+        .rp-card h3 button { border:1px solid #d5dbe3; background:#fff; border-radius:6px; font-size:0.7rem; padding:3px 8px; cursor:pointer; color:#475569; }
+        .rp-chart { position:relative; height:270px; }
+        .rp-empty { position:absolute; inset:0; display:none; align-items:center; justify-content:center; color:#94a3b8; font-size:0.85rem; background:#fff; }
+        @media (max-width: 900px) { main { margin-left: 0; padding: 1rem; } .rp-grid { grid-template-columns:1fr; } }
+
+        .dr-controls { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-bottom:1rem; }
+        .dr-field label { display:block; font-size:0.72rem; font-weight:600; color:#475569; margin-bottom:4px; }
+        .dr-field select, .dr-field input { padding:9px 12px; border:1px solid #d5dbe3; border-radius:8px; background:#fff; font:inherit; font-size:0.88rem; min-width:140px; }
+        .dr-field.grow { flex:1 1 220px; }
+        .dr-field.grow input { width:100%; box-sizing:border-box; }
+        .dr-btn { padding:10px 16px; border-radius:8px; border:1px solid #d5dbe3; background:#fff; font:inherit; font-weight:600; font-size:0.85rem; cursor:pointer; color:#0f172a; }
+        .dr-btn:hover { background:#f8fafc; }
+        .dr-btn.primary { background:var(--brand-green); border-color:var(--brand-green); color:#fff; }
+        .dr-btn.primary:hover { background:#15803d; }
+        .dr-btn:disabled { opacity:.55; cursor:not-allowed; }
+        .dr-bar { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; align-items:center; margin:0.5rem 0 0.75rem; }
+        .dr-actions { display:flex; gap:8px; flex-wrap:wrap; }
+        .dr-note { font-size:0.8rem; color:#92400e; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:9px 14px; margin-bottom:1rem; line-height:1.5; }
+        .dr-status { min-height:1.2rem; font-size:0.85rem; color:#475569; }
+        .dr-status.err { color:#b91c1c; }
+        .dr-wrap { background:#fff; border:1px solid #e2e8f0; border-radius:12px; overflow:auto; max-height:62vh; box-shadow:0 1px 3px rgba(0,0,0,.05); }
+        .dr-table { border-collapse:collapse; width:100%; font-size:0.82rem; }
+        .dr-table th { position:sticky; top:0; background:#f1f5f9; text-align:left; padding:9px 12px; font-weight:700; color:#334155; white-space:nowrap; border-bottom:1px solid #e2e8f0; }
+        .dr-table td { padding:8px 12px; border-bottom:1px solid #f1f5f9; color:#1e293b; vertical-align:top; }
+        .dr-table tr:hover td { background:#f8fafc; }
+        .dr-empty { padding:2.5rem 1rem; text-align:center; color:#94a3b8; font-size:0.9rem; }
+        .dr-pager { display:flex; justify-content:space-between; align-items:center; margin-top:0.75rem; font-size:0.82rem; color:#475569; gap:10px; flex-wrap:wrap; }
+        .dr-pager button { padding:7px 14px; }
+        #printArea { display:none; }
+        .dr-wrap { margin-bottom: .5rem; }
+        /* Icon-only buttons: the name shows as a tooltip on hover or keyboard focus */
+        .ib { position:relative; display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; padding:0 !important; flex:0 0 auto; }
+        .ib svg { width:18px; height:18px; pointer-events:none; }
+        .ib::after { content:attr(data-tip); position:absolute; bottom:calc(100% + 8px); left:50%; transform:translateX(-50%); background:#0f172a; color:#fff; font-size:.72rem; font-weight:600; line-height:1; padding:6px 9px; border-radius:6px; white-space:nowrap; opacity:0; visibility:hidden; pointer-events:none; transition:opacity .12s; z-index:60; }
+        .ib:hover::after, .ib:focus-visible::after { opacity:1; visibility:visible; }
+        .ib.tip-r::after { left:auto; right:0; transform:none; }
+        .ib.busy svg { animation:rpspin 1s linear infinite; }
+        @keyframes rpspin { to { transform:rotate(360deg); } }
+        .rp-card h3 button.ib { width:30px; height:28px; padding:0; border-radius:6px; }
+        .rp-card h3 button.ib svg { width:15px; height:15px; }
+        .rp-tabs { display:flex; gap:4px; overflow-x:auto; border-bottom:1px solid #e2e8f0; margin-bottom:1.25rem; -webkit-overflow-scrolling:touch; }
+        .rp-tab { flex:0 0 auto; padding:10px 16px; border:0; background:none; font:inherit; font-size:.9rem; font-weight:600; color:#64748b; cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-1px; white-space:nowrap; }
+        .rp-tab:hover { color:#0f172a; }
+        .rp-tab.active { color:var(--brand-green); border-bottom-color:var(--brand-green); }
+        .rp-pane { display:none; }
+        .rp-pane.active { display:block; }
+        body.rp-showall .rp-pane:not(.active) { display:block; visibility:hidden; height:0; overflow:hidden; }
+        .rp-panebar { display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; margin-bottom:1rem; }
+        .rp-panebar p { font-size:.85rem; color:#475569; max-width:60ch; line-height:1.5; }
+        @media print {
+            @page { size: A4 landscape; margin: 12mm; }
+            body > *:not(#printArea) { display:none !important; }
+            #printArea { display:block !important; color:#000; font-family:Arial, Helvetica, sans-serif; }
+            #printArea .pr-head { display:flex; align-items:center; gap:12px; border-bottom:2px solid #043d2e; padding-bottom:8px; margin-bottom:8px; }
+            #printArea .pr-head img { width:56px; height:56px; object-fit:contain; }
+            #printArea h1 { font-size:16pt; margin:0; color:#043d2e; }
+            #printArea h2 { font-size:12pt; margin:2px 0 0; font-weight:600; }
+            #printArea .pr-meta { font-size:8.5pt; color:#333; margin:6px 0 10px; line-height:1.5; }
+            #printArea table { width:100%; border-collapse:collapse; font-size:7.5pt; }
+            #printArea thead { display:table-header-group; }
+            #printArea th { background:#e8efe9 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; border:1px solid #888; padding:3px 4px; text-align:left; }
+            #printArea td { border:1px solid #bbb; padding:3px 4px; vertical-align:top; }
+            #printArea tr { page-break-inside:avoid; }
+            #printArea .pr-sign { display:flex; justify-content:space-between; margin-top:28px; font-size:9pt; page-break-inside:avoid; }
+            #printArea .pr-sign div { width:30%; border-top:1px solid #000; padding-top:4px; text-align:center; }
+            #printArea .pr-note { font-size:7.5pt; color:#555; margin-top:10px; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <script src="../shared/sidebar.js" data-portal="admin"></script>
+    <script src="../shared/user-badge.js"></script>
+
+    <main>
+        <div class="top-bar">
+            <div>
+                <h1 class="page-title">Reports</h1>
+                <p class="page-subtitle">Charts and downloadable records for requests, appointments, residents, pets and feedback. Use the tabs to open just the report you need.</p>
+            </div>
+            <user-badge></user-badge>
+        </div>
+
+        <div class="rp-controls">
+            <div class="rp-filters">
+                <div class="rp-field">
+                    <label for="rpPreset">Period</label>
+                    <select id="rpPreset">
+                        <option value="30">Last 30 days</option>
+                        <option value="7">Last 7 days</option>
+                        <option value="90">Last 90 days</option>
+                        <option value="month">This month</option>
+                        <option value="year">This year</option>
+                        <option value="custom">Custom range</option>
+                    </select>
+                </div>
+                <div class="rp-field"><label for="rpFrom">From</label><input type="date" id="rpFrom"></div>
+                <div class="rp-field"><label for="rpTo">To</label><input type="date" id="rpTo"></div>
+                <button type="button" class="rp-btn ib" id="rpApply" data-tip="Apply period" aria-label="Apply period"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button>
+            </div>
+        </div>
+        <div class="rp-status" id="rpStatus" role="status">Loading report…</div>
+
+        <div class="rp-tabs" id="rpTabs" role="tablist" aria-label="Reports">
+                <button type="button" class="rp-tab active" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+                <button type="button" class="rp-tab" role="tab" data-tab="requests" aria-selected="false">Service requests</button>
+                <button type="button" class="rp-tab" role="tab" data-tab="appointments" aria-selected="false">Appointments</button>
+                <button type="button" class="rp-tab" role="tab" data-tab="residents" aria-selected="false">Residents</button>
+                <button type="button" class="rp-tab" role="tab" data-tab="pets" aria-selected="false">Pets & vaccination</button>
+                <button type="button" class="rp-tab" role="tab" data-tab="feedback" aria-selected="false">Feedback</button>
+        </div>
+
+        <div id="rpBody" style="display:none;">
+            <section class="rp-pane active" data-pane="overview">
+                <div class="rp-panebar">
+                    <p>All the figures in one place. Need only one report? Open its tab to download just that one as a PDF summary, or export its records to Excel, CSV or print.</p>
+                    <div class="rp-actions">
+                        <button type="button" class="rp-btn primary ib" data-pdf="all" data-tip="Download full PDF report" aria-label="Download full PDF report" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></button>
+                        <button type="button" class="rp-btn ib tip-r" id="rpCsv" data-tip="Download summary (CSV)" aria-label="Download summary (CSV)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+                    </div>
+                </div>
+                <div class="rp-kpis" data-kpis="overview"></div>
+                <p class="rp-note">Charts and summaries show totals only: no resident names or contact details appear in them. The Records section inside each tab does list individual records, so keep exported and printed copies secure. Every export and print is recorded in the Audit Trail.</p>
+            </section>
+
+            <section class="rp-pane" data-pane="requests">
+                <div class="rp-panebar">
+                    <h2 class="rp-section" style="margin:0;">Service requests</h2>
+                    <button type="button" class="rp-btn primary ib tip-r" data-pdf="requests" data-tip="Download PDF summary" aria-label="Download PDF summary" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></button>
+                </div>
+                <div class="rp-kpis" data-kpis="requests"></div>
+            <div class="rp-grid">
+                <div class="rp-card"><h3>Requests by status <button type="button" class="ib tip-r" data-png="reqStatus" data-tip="Save chart as image" aria-label="Save chart as image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button></h3><div class="rp-chart"><canvas id="cReqStatus"></canvas><div class="rp-empty">No data for this period</div></div></div>
+                <div class="rp-card"><h3>Most requested services <button type="button" class="ib tip-r" data-png="reqService" data-tip="Save chart as image" aria-label="Save chart as image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button></h3><div class="rp-chart"><canvas id="cReqService"></canvas><div class="rp-empty">No data for this period</div></div></div>
+                <div class="rp-card" style="grid-column:1/-1;"><h3>Requests over time <button type="button" class="ib tip-r" data-png="reqTrend" data-tip="Save chart as image" aria-label="Save chart as image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button></h3><div class="rp-chart"><canvas id="cReqTrend"></canvas><div class="rp-empty">No data for this period</div></div></div>
+            </div>
+                <h2 class="rp-section">Records</h2>
+                <div data-rec="requests"></div>
+            </section>
+
+            <section class="rp-pane" data-pane="appointments">
+                <div class="rp-panebar">
+                    <h2 class="rp-section" style="margin:0;">Appointments</h2>
+                    <button type="button" class="rp-btn primary ib tip-r" data-pdf="appointments" data-tip="Download PDF summary" aria-label="Download PDF summary" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></button>
+                </div>
+                <div class="rp-kpis" data-kpis="appointments"></div>
+            <div class="rp-grid">
+                <div class="rp-card"><h3>Appointments by status <button type="button" class="ib tip-r" data-png="aptStatus" data-tip="Save chart as image" aria-label="Save chart as image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button></h3><div class="rp-chart"><canvas id="cAptStatus"></canvas><div class="rp-empty">No data for this period</div></div></div>
+                <div class="rp-card"><h3>Purpose of appointment <button type="button" class="ib tip-r" data-png="aptPurpose" data-tip="Save chart as image" aria-label="Save chart as image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button></h3><div class="rp-chart"><canvas id="cAptPurpose"></canvas><div class="rp-empty">No data for this period</div></div></div>
+                <div class="rp-card"><h3>Mode of appointment <button type="button" class="ib tip-r" data-png="aptMode" data-tip="Save chart as image" aria-label="Save chart as image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button></h3><div class="rp-chart"><canvas id="cAptMode"></canvas><div class="rp-empty">No data for this period</div></div></div>
+            </div>
+                <h2 class="rp-section">Records</h2>
+                <div data-rec="appointments"></div>
+            </section>
+
+            <section class="rp-pane" data-pane="residents">
+                <div class="rp-panebar">
+                    <h2 class="rp-section" style="margin:0;">Residents</h2>
+                    <button type="button" class="rp-btn primary ib tip-r" data-pdf="residents" data-tip="Download PDF summary" aria-label="Download PDF summary" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></button>
+                </div>
+                <div class="rp-kpis" data-kpis="residents"></div>
+            <div class="rp-grid">
+                <div class="rp-card"><h3>Residents by sex <button type="button" class="ib tip-r" data-png="resSex" data-tip="Save chart as image" aria-label="Save chart as image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button></h3><div class="rp-chart"><canvas id="cResSex"></canvas><div class="rp-empty">No data</div></div></div>
+                <div class="rp-card"><h3>Residents by age group <button type="button" class="ib tip-r" data-png="resAge" data-tip="Save chart as image" aria-label="Save chart as image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button></h3><div class="rp-chart"><canvas id="cResAge"></canvas><div class="rp-empty">No data</div></div></div>
+                <div class="rp-card"><h3>Residents by purok <button type="button" class="ib tip-r" data-png="resPurok" data-tip="Save chart as image" aria-label="Save chart as image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button></h3><div class="rp-chart"><canvas id="cResPurok"></canvas><div class="rp-empty">No data</div></div></div>
+                <div class="rp-card"><h3>New resident registrations <button type="button" class="ib tip-r" data-png="resTrend" data-tip="Save chart as image" aria-label="Save chart as image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button></h3><div class="rp-chart"><canvas id="cResTrend"></canvas><div class="rp-empty">No data for this period</div></div></div>
+            </div>
+                <h2 class="rp-section">Records</h2>
+                <div data-rec="residents"></div>
+            </section>
+
+            <section class="rp-pane" data-pane="pets">
+                <div class="rp-panebar">
+                    <h2 class="rp-section" style="margin:0;">Pets and vaccination</h2>
+                    <button type="button" class="rp-btn primary ib tip-r" data-pdf="pets" data-tip="Download PDF summary" aria-label="Download PDF summary" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></button>
+                </div>
+                <div class="rp-kpis" data-kpis="pets"></div>
+            <div class="rp-grid">
+                <div class="rp-card"><h3>Registered pets by species <button type="button" class="ib tip-r" data-png="petSpecies" data-tip="Save chart as image" aria-label="Save chart as image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button></h3><div class="rp-chart"><canvas id="cPetSpecies"></canvas><div class="rp-empty">No data</div></div></div>
+                <div class="rp-card"><h3>Vaccination status <button type="button" class="ib tip-r" data-png="petVacc" data-tip="Save chart as image" aria-label="Save chart as image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button></h3><div class="rp-chart"><canvas id="cPetVacc"></canvas><div class="rp-empty">No data</div></div></div>
+            </div>
+                <h2 class="rp-section">Records</h2>
+                <div data-rec="pets"></div>
+            </section>
+
+            <section class="rp-pane" data-pane="feedback">
+                <div class="rp-panebar">
+                    <h2 class="rp-section" style="margin:0;">Resident feedback</h2>
+                    <button type="button" class="rp-btn primary ib tip-r" data-pdf="feedback" data-tip="Download PDF summary" aria-label="Download PDF summary" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></button>
+                </div>
+                <div class="rp-kpis" data-kpis="feedback"></div>
+            <div class="rp-grid">
+                <div class="rp-card"><h3>Ratings given (1 to 5 stars) <button type="button" class="ib tip-r" data-png="rateDist" data-tip="Save chart as image" aria-label="Save chart as image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button></h3><div class="rp-chart"><canvas id="cRateDist"></canvas><div class="rp-empty">No ratings in this period</div></div></div>
+                <div class="rp-card"><h3>Average rating by service <button type="button" class="ib tip-r" data-png="rateService" data-tip="Save chart as image" aria-label="Save chart as image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></button></h3><div class="rp-chart"><canvas id="cRateService"></canvas><div class="rp-empty">No ratings in this period</div></div></div>
+            </div>
+                <h2 class="rp-section">Records</h2>
+                <div data-rec="feedback"></div>
+            </section>
+        </div>
+    </main>
+
+    <div id="printArea" aria-hidden="true"></div>
+
+    <div id="logoutModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="logoutModalTitle" aria-hidden="true">
+        <div class="confirm-modal">
+            <h3 id="logoutModalTitle" style="font-size:1.05rem;color:var(--brand-dark);margin-bottom:0.55rem;">Confirm Logout</h3>
+            <p style="font-size:0.9rem;color:var(--text-muted);line-height:1.5;margin:0;">Are you sure you want to logout from the Admin Portal?</p>
+            <div class="confirm-actions">
+                <button type="button" class="btn-cancel" id="logoutCancelBtn">Cancel</button>
+                <button type="button" class="btn-confirm danger" id="logoutConfirmBtn">Logout</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../shared/routes.js"></script>
+    <script src="../shared/maintenance-check.js"></script>
+    <script src="../shared/admin-access.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script>
+        const API_BASE_URL = (typeof window.API_BASE_URL === "string" && window.API_BASE_URL.trim()) || "";
+        const COMMON_ROUTES = window.APP_ROUTES?.common || { landing: "../index.html" };
+        const logoutModal = document.getElementById("logoutModal");
+        const $ = (id) => document.getElementById(id);
+
+        function getAdminAccessToken() {
+            try { return JSON.parse(sessionStorage.getItem("adminAuth") || "{}")?.session?.accessToken || null; } catch (_e) { return null; }
+        }
+        async function adminFetch(path, options = {}) {
+            const token = getAdminAccessToken();
+            const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+            if (token) headers.Authorization = `Bearer ${token}`;
+            return fetch(`${API_BASE_URL}${path}`, { ...options, headers });
+        }
+        function escapeHtml(v) { return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+        function handleLogout(event) {
+            event?.preventDefault?.();
+            logoutModal?.classList.add("show"); logoutModal?.setAttribute("aria-hidden", "false");
+        }
+        function closeLogoutModal() { logoutModal?.classList.remove("show"); logoutModal?.setAttribute("aria-hidden", "true"); }
+        $("logoutCancelBtn")?.addEventListener("click", closeLogoutModal);
+        $("logoutConfirmBtn")?.addEventListener("click", () => {
+            sessionStorage.removeItem("adminAuth"); localStorage.removeItem("adminAuth");
+            window.location.href = COMMON_ROUTES.landing;
+        });
+        logoutModal?.addEventListener("click", (e) => { if (e.target === logoutModal) closeLogoutModal(); });
+
+        // ------------------------------------------------------------------ period controls
+        const pad = (n) => String(n).padStart(2, "0");
+        const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        function applyPreset() {
+            const v = $("rpPreset").value;
+            if (v === "custom") return;
+            const today = new Date(), from = new Date();
+            if (v === "month") from.setDate(1);
+            else if (v === "year") { from.setMonth(0); from.setDate(1); }
+            else from.setDate(today.getDate() - (Number(v) - 1));
+            $("rpFrom").value = ymd(from); $("rpTo").value = ymd(today);
+        }
+        $("rpPreset").addEventListener("change", () => { applyPreset(); if ($("rpPreset").value !== "custom") loadReport(); });
+        $("rpFrom").addEventListener("change", () => { $("rpPreset").value = "custom"; });
+        $("rpTo").addEventListener("change", () => { $("rpPreset").value = "custom"; });
+        $("rpApply").addEventListener("click", () => loadReport());
+
+        // ------------------------------------------------------------------ charts
+        const COLORS = ["#16a34a", "#0ea5e9", "#f59e0b", "#8b5cf6", "#ef4444", "#14b8a6", "#ec4899", "#64748b", "#84cc16", "#f97316"];
+        const STATUS_COLORS = { Completed: "#16a34a", Confirmed: "#0ea5e9", "Ready for Pickup": "#14b8a6", Approved: "#84cc16", Processing: "#f59e0b", "In Progress": "#f59e0b", Pending: "#94a3b8", "Pending Review": "#94a3b8", "Revision Requested": "#8b5cf6", Rejected: "#ef4444", Cancelled: "#64748b", Vaccinated: "#16a34a", "Pending approval": "#f59e0b", "Not vaccinated": "#ef4444" };
+        const charts = {};
+        let report = null;
+
+        // Charts are drawn on a white background so they also look right inside the PDF and the PNG files.
+        const whiteBg = { id: "whiteBg", beforeDraw(chart) { const c = chart.ctx; c.save(); c.globalCompositeOperation = "destination-over"; c.fillStyle = "#ffffff"; c.fillRect(0, 0, chart.width, chart.height); c.restore(); } };
+        const valueLabels = {
+            id: "valueLabels",
+            afterDatasetsDraw(chart, _a, opts) {
+                if (!opts || !opts.show) return;
+                const c = chart.ctx; c.save(); c.fillStyle = "#334155"; c.font = "600 11px Inter, sans-serif";
+                chart.data.datasets.forEach((ds, i) => {
+                    chart.getDatasetMeta(i).data.forEach((bar, j) => {
+                        const v = ds.data[j]; if (!v) return;
+                        const text = opts.format ? opts.format(v) : String(v);
+                        if (chart.options.indexAxis === "y") { c.textAlign = "left"; c.textBaseline = "middle"; c.fillText(text, bar.x + 5, bar.y); }
+                        else { c.textAlign = "center"; c.textBaseline = "bottom"; c.fillText(text, bar.x, bar.y - 3); }
+                    });
+                });
+                c.restore();
+            }
+        };
+
+        function draw(key, canvasId, config) {
+            if (charts[key]) charts[key].destroy();
+            const canvas = $(canvasId);
+            const hasData = (config.data.datasets || []).some((d) => (d.data || []).some((v) => Number(v) > 0));
+            canvas.parentElement.querySelector(".rp-empty").style.display = hasData ? "none" : "flex";
+            config.options = { responsive: true, maintainAspectRatio: false, animation: false, ...(config.options || {}) };
+            config.plugins = [whiteBg, valueLabels];
+            charts[key] = new Chart(canvas, config);
+        }
+        const doughnut = (key, id, rows, colorFor) => draw(key, id, {
+            type: "doughnut",
+            data: { labels: rows.map((r) => `${r.label} (${r.count})`), datasets: [{ data: rows.map((r) => r.count), backgroundColor: rows.map((r, i) => (colorFor && colorFor[r.label]) || COLORS[i % COLORS.length]), borderWidth: 2, borderColor: "#fff" }] },
+            options: { cutout: "58%", plugins: { legend: { position: "right", labels: { boxWidth: 12, font: { size: 11 } } } } }
+        });
+        const hbar = (key, id, rows) => draw(key, id, {
+            type: "bar",
+            data: { labels: rows.map((r) => r.label), datasets: [{ data: rows.map((r) => r.count), backgroundColor: "#16a34a", borderRadius: 4 }] },
+            options: { indexAxis: "y", layout: { padding: { right: 28 } }, plugins: { legend: { display: false }, valueLabels: { show: true } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { ticks: { font: { size: 11 } } } } }
+        });
+        const vbar = (key, id, labels, values, color, format, yMax) => draw(key, id, {
+            type: "bar",
+            data: { labels, datasets: [{ data: values, backgroundColor: color || "#16a34a", borderRadius: 4 }] },
+            options: { layout: { padding: { top: 18 } }, plugins: { legend: { display: false }, valueLabels: { show: true, format } }, scales: { y: { beginAtZero: true, max: yMax, ticks: { precision: 0 } } } }
+        });
+        function trendLabel(k, bucket) {
+            if (bucket === "day") { const d = new Date(`${k}T12:00:00`); return d.toLocaleDateString("en-PH", { month: "short", day: "numeric" }); }
+            const d = new Date(`${k}-01T12:00:00`); return d.toLocaleDateString("en-PH", { month: "short", year: "numeric" });
+        }
+        const line = (key, id, keys, bucket, sets) => draw(key, id, {
+            type: "line",
+            data: { labels: keys.map((k) => trendLabel(k, bucket)), datasets: sets.map((s, i) => ({ label: s.label, data: s.data, borderColor: s.color || COLORS[i], backgroundColor: (s.color || COLORS[i]) + "22", fill: i === 0, tension: 0.3, pointRadius: keys.length > 40 ? 0 : 3, borderWidth: 2 })) },
+            options: { plugins: { legend: { display: sets.length > 1, position: "bottom" } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { ticks: { maxTicksLimit: 12, maxRotation: 0 } } } }
+        });
+
+
+        // ------------------------------------------------------------------ tabs, KPIs per tab
+        const SCOPES = {
+            all:          { pdfTitle: "SerbisyoBurgos system report" },
+            requests:     { pdfTitle: "Service requests report",        groups: ["Service requests"],     kpis: [0, 1], boxes: [0, 1] },
+            appointments: { pdfTitle: "Appointments report",            groups: ["Appointments"],         kpis: [2],    boxes: [2] },
+            residents:    { pdfTitle: "Residents report",               groups: ["Residents"],            kpis: [3],    boxes: [3] },
+            pets:         { pdfTitle: "Pets and vaccination report",    groups: ["Pets and vaccination"], kpis: [4],    boxes: [4, 8] },
+            feedback:     { pdfTitle: "Resident feedback report",       groups: ["Resident feedback"],    kpis: [7],    boxes: [5] }
+        };
+        const TAB_TYPE = { requests: "requests", appointments: "appointments", residents: "residents", pets: "animals", feedback: "feedback" };
+        let activeTab = "overview";
+
+        function showTab(name, updateHash) {
+            if (name !== "overview" && !SCOPES[name]) name = "overview";
+            activeTab = name;
+            document.querySelectorAll(".rp-tab").forEach((b) => { const on = b.dataset.tab === name; b.classList.toggle("active", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
+            document.querySelectorAll(".rp-pane").forEach((p) => p.classList.toggle("active", p.dataset.pane === name));
+            if (updateHash) { try { history.replaceState(null, "", `#${name}`); } catch (_e) { /* ignore */ } }
+            Object.values(charts).forEach((c) => { try { c.resize(); } catch (_e) { /* ignore */ } });
+            if (TAB_TYPE[name]) ensureRecords(name);
+        }
+        document.querySelectorAll(".rp-tab").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab, true)));
+
+        // Hidden tabs have no size, so for the full PDF every tab is made measurable for a moment.
+        async function showAllPanes(on) {
+            document.body.classList.toggle("rp-showall", on);
+            if (on) {
+                Object.values(charts).forEach((c) => { try { c.resize(); } catch (_e) { /* ignore */ } });
+                await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            }
+        }
+
+        function kpiCards(k) {
+            const fmt = (n) => (n == null ? "–" : Number(n).toLocaleString("en-US"));
+            return [
+                [fmt(k.requests.total), "Service requests", `${fmt(k.requests.completed)} completed · ${fmt(k.requests.open)} still open`],
+                [k.requests.avgDaysToComplete == null ? "–" : `${k.requests.avgDaysToComplete} days`, "Average time to complete a request", `${fmt(k.requests.rejectedOrCancelled)} rejected or cancelled`],
+                [fmt(k.appointments.total), "Appointments", `${fmt(k.appointments.completed)} completed · ${fmt(k.appointments.cancelledOrRejected)} cancelled or rejected`],
+                [fmt(k.residents.total), "Residents on record", `${fmt(k.residents.newInPeriod)} new in this period`],
+                [fmt(k.pets.total), "Registered pets", `${fmt(k.pets.vaccinated)} vaccinated · ${fmt(k.pets.pendingApproval)} awaiting approval`],
+                [fmt(k.announcements.postedInPeriod), "Announcements posted", "in this period"],
+                [fmt(k.sms.sent), "SMS sent", `${fmt(k.sms.failed)} failed`],
+                [k.ratings.average == null ? "–" : `${k.ratings.average.toFixed(1)} / 5`, "Average service rating", `${fmt(k.ratings.count)} rating${k.ratings.count === 1 ? "" : "s"} in this period`]
+            ];
+        }
+        function renderKpis(k) {
+            const cards = kpiCards(k);
+            const html = (list) => list.map(([v, l, s]) => `<div class="rp-kpi"><b>${escapeHtml(v)}</b><span>${escapeHtml(l)}</span><small>${escapeHtml(s)}</small></div>`).join("");
+            document.querySelector('[data-kpis="overview"]').innerHTML = html(cards);
+            Object.keys(SCOPES).filter((s) => s !== "all").forEach((s) => {
+                const el = document.querySelector(`[data-kpis="${s}"]`);
+                if (el) el.innerHTML = html(SCOPES[s].kpis.map((i) => cards[i]));
+            });
+        }
+        function pdfBoxes(k, fmt, scope) {
+            const all = [
+                [fmt(k.requests.total), "Service requests", `${fmt(k.requests.completed)} completed, ${fmt(k.requests.open)} open`],
+                [k.requests.avgDaysToComplete == null ? "-" : `${k.requests.avgDaysToComplete} days`, "Avg. time to complete", `${fmt(k.requests.rejectedOrCancelled)} rejected or cancelled`],
+                [fmt(k.appointments.total), "Appointments", `${fmt(k.appointments.completed)} completed`],
+                [fmt(k.residents.total), "Residents on record", `${fmt(k.residents.newInPeriod)} new in period`],
+                [fmt(k.pets.total), "Registered pets", `${fmt(k.pets.vaccinated)} vaccinated`],
+                [k.ratings.average == null ? "-" : `${k.ratings.average.toFixed(1)} / 5`, "Avg. service rating", `${fmt(k.ratings.count)} ratings`],
+                [fmt(k.announcements.postedInPeriod), "Announcements", "posted in period"],
+                [fmt(k.sms.sent), "SMS sent", `${fmt(k.sms.failed)} failed`],
+                [fmt(k.pets.pendingApproval), "Pets awaiting approval", "vaccination proof to review"]
+            ];
+            return scope === "all" ? all : SCOPES[scope].boxes.map((i) => all[i]);
+        }
+
+        // ------------------------------------------------------------------ records (one panel per tab)
+        const PAGE_SIZE = 25;
+        const STATUS_COLUMN = { residents: "accountStatus", animals: "vaccination", requests: "status", appointments: "status", feedback: "rating" };
+        const STATUS_LABEL = { residents: "Account status", animals: "Vaccination", requests: "Status", appointments: "Status", feedback: "Rating" };
+        const SEARCH_HINT = { residents: "name, purok, resident ID…", animals: "pet name, owner, species…", requests: "name, service, reference no.…", appointments: "name, purpose, reference no.…", feedback: "service, reference no., feedback…" };
+        const REC = {};
+        const fmtN = (n) => Number(n).toLocaleString("en-US");
+        const niceDate = (s) => (s ? new Date(`${s}T12:00:00`).toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" }) : "");
+
+        function initRecords() {
+            Object.entries(TAB_TYPE).forEach(([tab, type]) => {
+                const el = document.querySelector(`[data-rec="${tab}"]`);
+                el.innerHTML = `
+                    <div class="dr-controls">
+                        <div class="dr-field"><label>${STATUS_LABEL[type]}</label><select data-r="status"><option value="">All</option></select></div>
+                        <div class="dr-field grow"><label>Search in these records</label><input type="search" data-r="search" placeholder="Type a ${SEARCH_HINT[type]}" autocomplete="off"></div>
+                    </div>
+                    <div class="dr-bar">
+                        <div class="dr-status" data-r="text" role="status">Loading records…</div>
+                        <div class="dr-actions">
+                            <button type="button" class="dr-btn ib" data-r="excel" data-tip="Export Excel" aria-label="Export Excel" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg></button>
+                            <button type="button" class="dr-btn ib" data-r="csv" data-tip="Export CSV" aria-label="Export CSV" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><text x="12" y="15" font-size="6.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="Arial,sans-serif">CSV</text></svg></button>
+                            <button type="button" class="dr-btn primary ib tip-r" data-r="print" data-tip="Print / Save as PDF" aria-label="Print / Save as PDF" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg></button>
+                        </div>
+                    </div>
+                    <div class="dr-wrap" data-r="wrap"><div class="dr-empty">No records loaded yet.</div></div>
+                    <div class="dr-pager" data-r="pager" style="display:none;">
+                        <span data-r="info"></span>
+                        <span><button type="button" class="dr-btn ib" data-r="prev" data-tip="Previous page" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button> <button type="button" class="dr-btn ib tip-r" data-r="next" data-tip="Next page" aria-label="Next page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button></span>
+                    </div>`;
+                const rec = REC[tab] = { tab, type, el, data: null, filtered: [], page: 0, loaded: false, loading: false };
+                const q = (n) => el.querySelector(`[data-r="${n}"]`);
+                rec.q = q;
+                q("status").addEventListener("change", () => applyRecFilters(rec));
+                let t = null;
+                q("search").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => applyRecFilters(rec), 200); });
+                q("prev").addEventListener("click", () => { if (rec.page > 0) { rec.page -= 1; drawRec(rec); } });
+                q("next").addEventListener("click", () => { if ((rec.page + 1) * PAGE_SIZE < rec.filtered.length) { rec.page += 1; drawRec(rec); } });
+                q("csv").addEventListener("click", () => exportCsv(rec));
+                q("excel").addEventListener("click", () => exportExcel(rec));
+                q("print").addEventListener("click", () => printRec(rec));
+            });
+        }
+        function recText(rec, text, isError) { const el = rec.q("text"); el.textContent = text; el.className = "dr-status" + (isError ? " err" : ""); }
+        function recActions(rec, on) { ["excel", "csv", "print"].forEach((n) => { rec.q(n).disabled = !on; }); }
+
+        function ensureRecords(tab) { const rec = REC[tab]; if (rec && !rec.loaded && !rec.loading) loadRecords(rec); }
+        function invalidateRecords() { Object.values(REC).forEach((r) => { r.loaded = false; }); }
+
+        async function loadRecords(rec) {
+            rec.loading = true; recActions(rec, false); recText(rec, "Loading records…");
+            try {
+                const params = new URLSearchParams();
+                if ($("rpFrom").value) params.set("from", $("rpFrom").value);
+                if ($("rpTo").value) params.set("to", $("rpTo").value);
+                const res = await adminFetch(`/admin/data-reports/${rec.type}?${params}`);
+                const json = await res.json().catch(() => ({}));
+                if (res.status === 404) throw new Error("The server does not have the records reports yet. Redeploy the latest backend (src/server.js), then reload this page.");
+                if (!res.ok || !json?.ok) throw new Error(json?.message || "Unable to load the records.");
+                rec.data = json; rec.loaded = true;
+                const key = STATUS_COLUMN[rec.type];
+                const values = [...new Set(json.rows.map((r) => r[key]).filter((v) => v !== "" && v != null))].sort();
+                rec.q("status").innerHTML = '<option value="">All</option>' + values.map((v) => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
+                rec.q("search").value = "";
+                applyRecFilters(rec);
+            } catch (err) {
+                rec.data = null; rec.filtered = []; drawRec(rec);
+                recText(rec, err.message || "Unable to load the records.", true);
+            } finally { rec.loading = false; }
+        }
+        function applyRecFilters(rec) {
+            if (!rec.data) return;
+            const key = STATUS_COLUMN[rec.type];
+            const status = rec.q("status").value, term = rec.q("search").value.trim().toLowerCase();
+            rec.filtered = rec.data.rows.filter((r) => {
+                if (status && String(r[key]) !== status) return false;
+                if (!term) return true;
+                return rec.data.columns.some((c) => String(r[c.key] ?? "").toLowerCase().includes(term));
+            });
+            rec.page = 0; drawRec(rec);
+            const total = rec.data.rows.length;
+            let text = `${fmtN(rec.filtered.length)} record${rec.filtered.length === 1 ? "" : "s"}`;
+            if (rec.filtered.length !== total) text += ` (of ${fmtN(total)})`;
+            if (rec.data.truncated) text += `. Only the first ${fmtN(rec.data.maxRows)} records are included: narrow the period to see the rest.`;
+            recText(rec, text); recActions(rec, rec.filtered.length > 0);
+        }
+        function drawRec(rec) {
+            const wrap = rec.q("wrap"), pager = rec.q("pager");
+            if (!rec.data) { wrap.innerHTML = '<div class="dr-empty">No records loaded.</div>'; pager.style.display = "none"; return; }
+            if (!rec.filtered.length) { wrap.innerHTML = '<div class="dr-empty">No records match these filters.</div>'; pager.style.display = "none"; return; }
+            const start = rec.page * PAGE_SIZE, slice = rec.filtered.slice(start, start + PAGE_SIZE), cols = rec.data.columns;
+            wrap.innerHTML = `<table class="dr-table"><thead><tr><th>#</th>${cols.map((c) => `<th>${escapeHtml(c.label)}</th>`).join("")}</tr></thead><tbody>` +
+                slice.map((r, i) => `<tr><td>${start + i + 1}</td>${cols.map((c) => `<td>${escapeHtml(r[c.key])}</td>`).join("")}</tr>`).join("") + "</tbody></table>";
+            const pages = Math.ceil(rec.filtered.length / PAGE_SIZE);
+            pager.style.display = pages > 1 ? "flex" : "none";
+            rec.q("info").textContent = `Showing ${start + 1}-${Math.min(start + PAGE_SIZE, rec.filtered.length)} of ${fmtN(rec.filtered.length)}`;
+            rec.q("prev").disabled = rec.page === 0; rec.q("next").disabled = rec.page >= pages - 1;
+        }
+
+        function recFilterSummary(rec) {
+            const f = rec.data.filters, parts = [];
+            if (f.from || f.to) parts.push(`Period: ${f.from ? niceDate(f.from) : "start"} to ${f.to ? niceDate(f.to) : "today"}`); else parts.push("Period: all records");
+            const status = rec.q("status").value; if (status) parts.push(`${STATUS_LABEL[rec.type]}: ${status}`);
+            const term = rec.q("search").value.trim(); if (term) parts.push(`Search: "${term}"`);
+            return parts.join("  |  ");
+        }
+        const recStamp = (rec) => `${rec.type}_${ymd(new Date())}`;
+        const recMeta = (rec) => [rec.data.title, recFilterSummary(rec), `Generated ${new Date(rec.data.generatedAt).toLocaleString("en-PH")} by ${rec.data.generatedBy}`, `${rec.filtered.length} record${rec.filtered.length === 1 ? "" : "s"}`];
+        function logActivity(rec, action, format) {
+            adminFetch("/admin/data-reports/log", { method: "POST", body: JSON.stringify({ type: rec.type, action, rows: rec.filtered.length, format }) }).catch(() => {});
+        }
+        function exportCsv(rec) {
+            if (!rec.data || !rec.filtered.length) return;
+            const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+            const lines = ["Barangay Burgos - SerbisyoBurgos", ...recMeta(rec)].map((t) => q(t));
+            lines.push("", rec.data.columns.map((c) => q(c.label)).join(","));
+            rec.filtered.forEach((r) => lines.push(rec.data.columns.map((c) => q(r[c.key])).join(",")));
+            saveBlob(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }), `serbisyoburgos-${recStamp(rec)}.csv`);
+            logActivity(rec, "export", "CSV");
+        }
+        function exportExcel(rec) {
+            if (!rec.data || !rec.filtered.length) return;
+            if (!window.XLSX) { recText(rec, "The Excel library could not be loaded. Check your internet connection, or use Export CSV.", true); return; }
+            const cols = rec.data.columns;
+            const rows = [["Barangay Burgos - SerbisyoBurgos"], ...recMeta(rec).map((t) => [t]), [], cols.map((c) => c.label), ...rec.filtered.map((r) => cols.map((c) => r[c.key] ?? ""))];
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+            ws["!cols"] = cols.map((c) => ({ wch: Math.min(40, Math.max(c.label.length + 2, ...rec.filtered.slice(0, 200).map((r) => String(r[c.key] ?? "").length + 2))) }));
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, rec.data.title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31));
+            XLSX.writeFile(wb, `serbisyoburgos-${recStamp(rec)}.xlsx`);
+            logActivity(rec, "export", "Excel");
+        }
+        function printRec(rec) {
+            if (!rec.data || !rec.filtered.length) return;
+            const cols = rec.data.columns;
+            const head = cols.map((c) => `<th>${escapeHtml(c.label)}</th>`).join("");
+            const body = rec.filtered.map((r, i) => `<tr><td>${i + 1}</td>${cols.map((c) => `<td>${escapeHtml(r[c.key])}</td>`).join("")}</tr>`).join("");
+            $("printArea").innerHTML = `
+                <div class="pr-head"><img src="../asset/logo.png" alt=""><div><h1>Barangay Burgos</h1><h2>${escapeHtml(rec.data.title)}</h2></div></div>
+                <div class="pr-meta">${recMeta(rec).slice(1).map(escapeHtml).join("<br>")}</div>
+                <table><thead><tr><th>#</th>${head}</tr></thead><tbody>${body}</tbody></table>
+                <div class="pr-sign"><div>Prepared by</div><div>Noted by</div><div>Approved by</div></div>
+                <div class="pr-note">Contains personal information. For official barangay use only. Generated from SerbisyoBurgos.</div>`;
+            logActivity(rec, "print", "Print");
+            const img = $("printArea").querySelector("img");
+            const go = () => window.print();
+            if (img && !img.complete) { img.addEventListener("load", go, { once: true }); img.addEventListener("error", go, { once: true }); } else go();
+        }
+        window.addEventListener("afterprint", () => { $("printArea").innerHTML = ""; });
+
+        function renderAll(d) {
+            renderKpis(d.kpis);
+            doughnut("reqStatus", "cReqStatus", d.requests.byStatus, STATUS_COLORS);
+            hbar("reqService", "cReqService", d.requests.byService);
+            line("reqTrend", "cReqTrend", d.requests.trend.keys, d.period.bucket, [
+                { label: "Requests made", data: d.requests.trend.created, color: "#16a34a" },
+                { label: "Completed", data: d.requests.trend.completed, color: "#0ea5e9" }
+            ]);
+            doughnut("aptStatus", "cAptStatus", d.appointments.byStatus, STATUS_COLORS);
+            hbar("aptPurpose", "cAptPurpose", d.appointments.byPurpose);
+            hbar("aptMode", "cAptMode", d.appointments.byMode);
+            doughnut("resSex", "cResSex", d.residents.bySex);
+            vbar("resAge", "cResAge", d.residents.byAge.map((r) => r.label), d.residents.byAge.map((r) => r.count), "#0ea5e9");
+            hbar("resPurok", "cResPurok", d.residents.byPurok);
+            line("resTrend", "cResTrend", d.residents.registrations.keys, d.period.bucket, [{ label: "New residents", data: d.residents.registrations.counts, color: "#8b5cf6" }]);
+            doughnut("petSpecies", "cPetSpecies", d.pets.bySpecies);
+            doughnut("petVacc", "cPetVacc", d.pets.byVaccination, STATUS_COLORS);
+            vbar("rateDist", "cRateDist", ["1 star", "2 stars", "3 stars", "4 stars", "5 stars"], [1, 2, 3, 4, 5].map((n) => d.ratings.distribution[n] || 0), "#f59e0b");
+            vbar("rateService", "cRateService", d.ratings.byService.map((r) => r.label), d.ratings.byService.map((r) => r.average), "#f59e0b", (v) => Number(v).toFixed(1), 5);
+        }
+
+        function setSummaryButtons(on) { document.querySelectorAll("[data-pdf]").forEach((b) => { b.disabled = !on; }); $("rpCsv").disabled = !on; }
+
+        async function loadReport() {
+            const status = $("rpStatus");
+            status.className = "rp-status"; status.textContent = "Loading report…";
+            setSummaryButtons(false);
+            invalidateRecords();
+            try {
+                const params = new URLSearchParams({ from: $("rpFrom").value, to: $("rpTo").value });
+                const res = await adminFetch(`/admin/reports/overview?${params}`);
+                const data = await res.json();
+                if (!res.ok || !data?.ok) throw new Error(data?.message || "Unable to load the report.");
+                report = data;
+                $("rpBody").style.display = "";
+                if (typeof Chart === "undefined") throw new Error("The chart library could not be loaded. Check your internet connection and reload.");
+                renderAll(data);
+                const nice = (s) => new Date(`${s}T12:00:00`).toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" });
+                status.textContent = `Showing ${nice(data.period.from)} to ${nice(data.period.to)} (${data.period.days} day${data.period.days === 1 ? "" : "s"}).`;
+                setSummaryButtons(true);
+            } catch (err) {
+                status.className = "rp-status err"; status.textContent = err.message || "Unable to load the report.";
+                $("rpBody").style.display = "";
+            }
+            if (TAB_TYPE[activeTab]) ensureRecords(activeTab);
+        }
+
+        // ------------------------------------------------------------------ downloads
+        const fileStamp = () => `${report.period.from}_to_${report.period.to}`;
+        function saveBlob(blob, name) {
+            const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+            document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        }
+
+        document.querySelectorAll("[data-png]").forEach((btn) => btn.addEventListener("click", () => {
+            const ch = charts[btn.dataset.png]; if (!ch) return;
+            const a = document.createElement("a"); a.href = ch.canvas.toDataURL("image/png"); a.download = `serbisyoburgos-${btn.dataset.png}.png`;
+            document.body.appendChild(a); a.click(); a.remove();
+        }));
+
+        function buildCsv() {
+            const r = report, rows = [];
+            const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+            const row = (...cells) => rows.push(cells.map(q).join(","));
+            const section = (title, head, data) => { rows.push(""); row(title); row(...head); data.forEach((x) => row(...x)); };
+            row("SerbisyoBurgos system report"); row("Period", r.period.from, "to", r.period.to); row("Generated", new Date(r.generatedAt).toLocaleString("en-PH"), "by", r.generatedBy);
+            const k = r.kpis;
+            section("Summary", ["Measure", "Value"], [
+                ["Service requests", k.requests.total], ["Requests completed", k.requests.completed], ["Requests still open", k.requests.open], ["Requests rejected or cancelled", k.requests.rejectedOrCancelled],
+                ["Average days to complete a request", k.requests.avgDaysToComplete ?? ""], ["Appointments", k.appointments.total], ["Appointments completed", k.appointments.completed],
+                ["Appointments cancelled or rejected", k.appointments.cancelledOrRejected], ["Residents on record", k.residents.total], ["New residents in period", k.residents.newInPeriod],
+                ["Registered pets", k.pets.total], ["Pets vaccinated", k.pets.vaccinated], ["Pets awaiting approval", k.pets.pendingApproval], ["Announcements posted", k.announcements.postedInPeriod],
+                ["SMS sent", k.sms.sent], ["SMS failed", k.sms.failed], ["Ratings received", k.ratings.count], ["Average rating (of 5)", k.ratings.average ?? ""]
+            ]);
+            const two = (title, h, list) => section(title, [h, "Count"], list.map((x) => [x.label, x.count]));
+            two("Requests by status", "Status", r.requests.byStatus); two("Requests by service", "Service", r.requests.byService);
+            section(`Requests over time (per ${r.period.bucket})`, ["Period", "Requests made", "Completed"], r.requests.trend.keys.map((key, i) => [key, r.requests.trend.created[i], r.requests.trend.completed[i]]));
+            two("Appointments by status", "Status", r.appointments.byStatus); two("Appointments by purpose", "Purpose", r.appointments.byPurpose); two("Appointments by mode", "Mode", r.appointments.byMode);
+            two("Residents by sex", "Sex", r.residents.bySex); two("Residents by age group", "Age group", r.residents.byAge); two("Residents by purok", "Purok", r.residents.byPurok);
+            section(`New resident registrations (per ${r.period.bucket})`, ["Period", "New residents"], r.residents.registrations.keys.map((key, i) => [key, r.residents.registrations.counts[i]]));
+            two("Pets by species", "Species", r.pets.bySpecies); two("Pets by vaccination status", "Status", r.pets.byVaccination);
+            section("Ratings given", ["Stars", "Count"], [1, 2, 3, 4, 5].map((n) => [n, r.ratings.distribution[n] || 0]));
+            section("Average rating by service", ["Service", "Ratings", "Average"], r.ratings.byService.map((x) => [x.label, x.count, x.average]));
+            return "\ufeff" + rows.join("\r\n");   // BOM so Excel reads the characters correctly
+        }
+        $("rpCsv").addEventListener("click", () => {
+            if (!report) return;
+            saveBlob(new Blob([buildCsv()], { type: "text/csv;charset=utf-8" }), `serbisyoburgos-report_${fileStamp()}.csv`);
+        });
+
+        function loadLogo() {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => { try { const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext("2d").drawImage(img, 0, 0); resolve(c.toDataURL("image/png")); } catch (_e) { resolve(null); } };
+                img.onerror = () => resolve(null);
+                img.src = "../asset/logo.png";
+            });
+        }
+
+        async function downloadPdf(scope, btn) {
+            if (!report) return;
+            if (!window.jspdf?.jsPDF) { $("rpStatus").className = "rp-status err"; $("rpStatus").textContent = "The PDF library could not be loaded. Check your internet connection and reload."; return; }
+            btn.disabled = true; btn.classList.add("busy");
+            try {
+                if (scope === "all") await showAllPanes(true);
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({ unit: "mm", format: "a4" });
+                const W = 210, H = 297, M = 14;
+                const r = report, k = r.kpis;
+                const logo = await loadLogo();
+                const nice = (s) => new Date(`${s}T12:00:00`).toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" });
+
+                // header band
+                doc.setFillColor(4, 61, 46); doc.rect(0, 0, W, 30, "F");
+                if (logo) doc.addImage(logo, "PNG", M, 5, 20, 20);
+                const tx = logo ? M + 25 : M;
+                doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(17); doc.text("Barangay Burgos", tx, 14);
+                doc.setFont("helvetica", "normal"); doc.setFontSize(10.5); doc.text(SCOPES[scope].pdfTitle, tx, 20);
+                doc.setFontSize(9); doc.text("San Marcelino, Zambales", tx, 25);
+                doc.setTextColor(15, 23, 42); doc.setFontSize(10);
+                let y = 38;
+                doc.setFont("helvetica", "bold"); doc.text(`Period: ${nice(r.period.from)} to ${nice(r.period.to)}`, M, y);
+                doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(71, 85, 105);
+                doc.text(`Generated ${new Date(r.generatedAt).toLocaleString("en-PH")} by ${r.generatedBy}. Totals only; no resident names or contact details.`, M, y + 5.5);
+
+                // summary boxes (3 per row)
+                y += 12;
+                const fmt = (n) => (n == null ? "-" : Number(n).toLocaleString("en-US"));
+                const boxes = pdfBoxes(k, fmt, scope);
+                const bw = (W - 2 * M - 8) / 3, bh = 19;
+                boxes.forEach((b, i) => {
+                    const bx = M + (i % 3) * (bw + 4), by = y + Math.floor(i / 3) * (bh + 4);
+                    doc.setDrawColor(226, 232, 240); doc.setFillColor(248, 250, 252); doc.roundedRect(bx, by, bw, bh, 2, 2, "FD");
+                    doc.setTextColor(15, 23, 42); doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.text(String(b[0]), bx + 3, by + 7.5);
+                    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(51, 65, 85); doc.text(b[1], bx + 3, by + 12);
+                    doc.setFontSize(7); doc.setTextColor(100, 116, 139); doc.text(b[2], bx + 3, by + 16.2);
+                });
+                y += Math.ceil(boxes.length / 3) * (bh + 4) + 4;
+
+                // charts: two per row, wide ones on their own row, new page when the next row does not fit
+                const groups = [
+                    ["Service requests", [["reqStatus", "Requests by status"], ["reqService", "Most requested services"], ["reqTrend", "Requests over time", true]]],
+                    ["Appointments", [["aptStatus", "Appointments by status"], ["aptPurpose", "Purpose of appointment"], ["aptMode", "Mode of appointment"]]],
+                    ["Residents", [["resSex", "Residents by sex"], ["resAge", "Residents by age group"], ["resPurok", "Residents by purok"], ["resTrend", "New resident registrations"]]],
+                    ["Pets and vaccination", [["petSpecies", "Registered pets by species"], ["petVacc", "Vaccination status"]]],
+                    ["Resident feedback", [["rateDist", "Ratings given (1 to 5 stars)"], ["rateService", "Average rating by service"]]]
+                ];
+                const cw = (W - 2 * M - 6) / 2;
+                for (const [title, items] of groups.filter((g) => scope === "all" || SCOPES[scope].groups.includes(g[0]))) {
+                    if (y > H - 50) { doc.addPage(); y = M + 2; }
+                    doc.setFillColor(22, 163, 74); doc.rect(M, y, 1.8, 6, "F");
+                    doc.setTextColor(15, 23, 42); doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.text(title, M + 4, y + 4.8);
+                    y += 10;
+                    let col = 0, rowH = 0;
+                    for (const [key, name, wide] of items) {
+                        const ch = charts[key]; if (!ch) continue;
+                        const w = wide ? W - 2 * M : cw;
+                        if (wide && col === 1) { y += rowH + 4; col = 0; rowH = 0; }
+                        const h = Math.min(w * (ch.canvas.height / ch.canvas.width), wide ? 62 : 70) + 7;
+                        if (y + h > H - 14) { doc.addPage(); y = M + 2; col = 0; rowH = 0; }
+                        const x = M + (wide ? 0 : col * (cw + 6));
+                        doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(30, 41, 59); doc.text(name, x, y + 3.5);
+                        doc.addImage(ch.canvas.toDataURL("image/png"), "PNG", x, y + 6, w, h - 7);
+                        rowH = Math.max(rowH, h);
+                        if (wide) { y += rowH + 4; col = 0; rowH = 0; }
+                        else { col += 1; if (col === 2) { y += rowH + 4; col = 0; rowH = 0; } }
+                    }
+                    if (col === 1) { y += rowH + 4; }
+                    y += 2;
+                }
+
+                // footer on every page
+                const pages = doc.getNumberOfPages();
+                for (let p = 1; p <= pages; p += 1) {
+                    doc.setPage(p); doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(100, 116, 139);
+                    doc.text("SerbisyoBurgos - Barangay Burgos, San Marcelino, Zambales. For barangay use.", M, H - 7);
+                    doc.text(`Page ${p} of ${pages}`, W - M, H - 7, { align: "right" });
+                }
+                doc.save(`serbisyoburgos-${scope === "all" ? "report" : scope + "-report"}_${fileStamp()}.pdf`);
+            } catch (err) {
+                $("rpStatus").className = "rp-status err"; $("rpStatus").textContent = `Could not create the PDF: ${err.message || err}`;
+            } finally {
+                if (scope === "all") await showAllPanes(false);
+                btn.classList.remove("busy"); btn.disabled = false;
+            }
+        }
+        
+
+        document.querySelectorAll("[data-pdf]").forEach((b) => b.addEventListener("click", () => downloadPdf(b.dataset.pdf, b)));
+
+        (async function initReportsPage() {
+            const auth = await window.SB_ADMIN_ACCESS?.requireRole?.("admin");
+            if (!auth) return;
+            initRecords();
+            applyPreset();
+            const fromHash = String(location.hash || "").replace("#", "");
+            if (fromHash) showTab(fromHash, false);
+            await loadReport();
+        })();
+    </script>
+</body>
+</html>

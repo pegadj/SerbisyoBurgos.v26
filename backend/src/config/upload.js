@@ -9,11 +9,19 @@ const { normalizeId } = require('../db/engine');
 const CATEGORY = {
   AVATAR: 'resident-avatar',
   RESIDENT_ID: 'resident-id',
+  RESIDENT_PHOTO: 'resident-photo',
+  ANIMAL_PHOTO: 'animal-photo',
+  VACCINE_PROOF: 'vaccine-proof',
+  ANNOUNCEMENT_IMAGE: 'announcement-image',
 };
 
 const LIMITS_BYTES = {
   [CATEGORY.AVATAR]: 5 * 1024 * 1024,
   [CATEGORY.RESIDENT_ID]: 10 * 1024 * 1024,
+  [CATEGORY.RESIDENT_PHOTO]: 5 * 1024 * 1024,
+  [CATEGORY.ANIMAL_PHOTO]: 5 * 1024 * 1024,
+  [CATEGORY.VACCINE_PROOF]: 8 * 1024 * 1024,
+  [CATEGORY.ANNOUNCEMENT_IMAGE]: 5 * 1024 * 1024,
 };
 
 // multer keeps the file in memory; we write the buffer to Postgres ourselves.

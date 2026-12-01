@@ -4,13 +4,14 @@
  * not answered yet appears as a pop-up when they open the dashboard (one at a time, each answered once).
  *
  * Survey kinds:
- *   "pets"   - built-in pet survey: do you have pets? how many? name / type / vaccinated for each.
+ *   "pets"   - built-in pet survey: do you have pets? how many? name / type / vaccinated for each
+ *              (a vaccinated pet needs a photo of its vaccination card as proof).
  *              (answers become pet records in the staff Animal Vaccine Tracker)
  *   "custom" - the secretary's own questions: short answer, yes/no, multiple choice, number.
  *
  * Requires: resident-auth-guard.js (residentApiFetch). Place this script AFTER it.
  * Optional: data-api-base="https://api.example.com" on this script tag; else window.API_BASE_URL.
- * Backend: GET /resident/surveys/pending, POST /resident/surveys/:id/respond
+ * Backend: GET /resident/surveys/pending, POST /resident/surveys/:id/proof, POST /resident/surveys/:id/respond
  */
 (function initResidentSurvey(globalScope) {
   if (globalScope.__residentSurveyInit) return;
@@ -79,6 +80,9 @@
       .rps-choices input:checked + span { font-weight: 700; color: #15803d; }
       .rps-msg { min-height: 1.2rem; margin: .4rem 0 0; font-size: .85rem; color: #b91c1c; }
       .rps-note { font-size: .82rem; color: #475569; background: #f1f5f9; border-radius: 8px; padding: .55rem .7rem; margin: 0 0 .9rem; }
+      .rps-hint { font-size: .78rem; color: #64748b; margin: .35rem 0 0; line-height: 1.4; }
+      .rps-proof input[type="file"] { width: 100%; box-sizing: border-box; font-size: .85rem; padding: .45rem; border: 1px dashed #94a3b8; border-radius: 8px; background: #fff; }
+      .rps-proof img { display: block; margin-top: .5rem; width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1; }
       .rps-hidden { display: none !important; }
     `;
     doc.head.appendChild(style);
@@ -229,12 +233,35 @@
       otherWrap.classList.toggle("rps-hidden", v !== "Other");
     });
     const vaccChoices = el("div", { class: "rps-choices" }, [radio(vc, "yes", "Yes, vaccinated"), radio(vc, "no", "Not yet")]);
+    // Proof: a vaccinated pet needs a photo of its vaccination card.
+    const proofInput = el("input", { type: "file", id: `rpsProof${i}`, accept: "image/*" });
+    const proofPreview = el("div", {});
+    proofInput.addEventListener("change", () => {
+      proofPreview.textContent = "";
+      const f = proofInput.files && proofInput.files[0];
+      if (f && /^image\//.test(f.type)) {
+        const img = el("img", { alt: "Vaccination card photo" });
+        img.src = URL.createObjectURL(f);
+        proofPreview.appendChild(img);
+      }
+    });
+    const proofWrap = el("div", { class: "rps-field rps-proof rps-hidden" }, [
+      el("label", { class: "rps-q", for: `rpsProof${i}` }, [doc.createTextNode("Photo of the vaccination card "), el("span", { class: "rps-req", text: "*" })]),
+      proofInput,
+      el("p", { class: "rps-hint", text: "Take a clear photo of the pet's vaccination card or certificate. The pet's name and the date of the vaccine should be readable. Barangay staff will review it before your pet is counted as vaccinated." }),
+      proofPreview
+    ]);
+    vaccChoices.addEventListener("change", () => {
+      const v = card.querySelector(`input[name="${vc}"]:checked`)?.value;
+      proofWrap.classList.toggle("rps-hidden", v !== "yes");
+    });
     return el("div", { class: "rps-pet" }, [
       el("h3", { text: `Pet ${i + 1}` }),
       el("div", { class: "rps-field" }, [el("label", { class: "rps-q", for: `rpsName${i}`, text: "Pet's name" }), nameInput]),
       el("div", { class: "rps-field" }, [el("fieldset", {}, [el("legend", { text: "Type" }), speciesChoices])]),
       otherWrap,
-      el("div", { class: "rps-field" }, [el("fieldset", {}, [el("legend", { text: "Is it vaccinated (e.g. anti-rabies)?" }), vaccChoices])])
+      el("div", { class: "rps-field" }, [el("fieldset", {}, [el("legend", { text: "Is it vaccinated (e.g. anti-rabies)?" }), vaccChoices])]),
+      proofWrap
     ]);
   }
 
@@ -248,7 +275,13 @@
       if (!name) return { error: `Please enter the name of pet ${i + 1}.` };
       if (species === "Other" && !other) return { error: `Please say what kind of pet #${i + 1} is.` };
       if (!vacc) return { error: `Please tell us if ${name} is vaccinated.` };
-      pets.push({ name, species, speciesOther: species === "Other" ? other : "", vaccinated: vacc === "yes" });
+      let proofFile = null;
+      if (vacc === "yes") {
+        proofFile = card.querySelector(`#rpsProof${i}`)?.files?.[0] || null;
+        if (!proofFile) return { error: `Please attach a photo of ${name}'s vaccination card as proof.` };
+        if (!/^image\//.test(proofFile.type)) return { error: `The proof for ${name} must be a photo (JPEG or PNG).` };
+      }
+      pets.push({ name, species, speciesOther: species === "Other" ? other : "", vaccinated: vacc === "yes", proofFile });
     }
     return { pets };
   }
@@ -267,8 +300,16 @@
       save.disabled = back.disabled = true;
       save.textContent = "Saving…";
       try {
-        await submit(s.id, { hasPets: true, pets: r.pets });
-        renderDone(`Your ${r.pets.length === 1 ? "pet has" : r.pets.length + " pets have"} been recorded. Barangay staff will keep the vaccination status updated.`);
+        // upload each vaccination-card photo first, then send the answers with the uploaded file ids
+        const payload = [];
+        for (const pet of r.pets) {
+          const { proofFile, ...rest } = pet;
+          if (proofFile) { save.textContent = `Uploading photo of ${pet.name}'s card…`; rest.proofFileId = await uploadProof(s.id, proofFile); }
+          payload.push(rest);
+        }
+        save.textContent = "Saving…";
+        await submit(s.id, { hasPets: true, pets: payload });
+        renderDone(`Your ${r.pets.length === 1 ? "pet has" : r.pets.length + " pets have"} been recorded. Pets marked as vaccinated will be confirmed once barangay staff have checked your vaccination card photo.`);
       } catch (e) {
         msg.textContent = e.message || "Could not save your answers. Please try again.";
         save.disabled = back.disabled = false;
@@ -350,6 +391,36 @@
   }
 
   // ---------- server calls ----------
+  // Shrinks a phone photo (max 1600px, JPEG) so the upload is quick but the card text stays readable.
+  function shrinkImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = doc.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not read that photo. Please use a JPEG or PNG photo."))), "image/jpeg", 0.85);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Could not read that photo. Please use a JPEG or PNG photo.")); };
+      img.src = url;
+    });
+  }
+
+  async function uploadProof(surveyId, file) {
+    const blob = await shrinkImage(file);
+    const fd = new FormData();
+    fd.append("file", blob, "vaccination-card.jpg");
+    const res = await globalScope.residentApiFetch(`${API_BASE_URL}/resident/surveys/${encodeURIComponent(surveyId)}/proof`, { method: "POST", body: fd });
+    let data = null;
+    try { data = await res.json(); } catch (_e) { /* ignore */ }
+    if (!res.ok || !data?.ok || !data.fileId) throw new Error(data?.message || data?.error || "Could not upload the photo. Please try again.");
+    return data.fileId;
+  }
+
   async function submit(surveyId, body) {
     const res = await globalScope.residentApiFetch(`${API_BASE_URL}/resident/surveys/${encodeURIComponent(surveyId)}/respond`, {
       method: "POST",

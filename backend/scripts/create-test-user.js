@@ -9,12 +9,14 @@
  * Usage:
  *   node scripts/create-test-user.js <email> <password> <role>
  *
- * role is one of: resident | staff | system-admin
+ * role is one of: resident | staff | admin | system-admin
+ *   (admin = Barangay Administrator: the portal with the system reports and analytics)
  *   (staff = Barangay Secretary, who now has full barangay-side access)
  *
  * Examples:
  *   node scripts/create-test-user.js sysadmin@test.com Passw0rd123! system-admin
  *   node scripts/create-test-user.js secretary@test.com Passw0rd123! staff
+ *   node scripts/create-test-user.js admin@test.com Passw0rd123! admin
  *   node scripts/create-test-user.js juan@test.com Passw0rd123! resident
  */
 

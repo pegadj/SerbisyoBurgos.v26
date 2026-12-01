@@ -8,6 +8,7 @@
     if (
       normalized.includes("/resident/") ||
       normalized.includes("/staff/") ||
+      normalized.includes("/admin/") ||
       normalized.includes("/system-admin/")
     ) {
       return "../";
@@ -33,6 +34,11 @@
     staff: {
       login: `${rootPrefix}login.html`,
       dashboard: `${rootPrefix}staff/staff-dashboard.html`
+    },
+    // Barangay Administrator: the system reports and analytics.
+    admin: {
+      login: `${rootPrefix}login.html`,
+      dashboard: `${rootPrefix}admin/reports.html`
     },
     systemAdmin: {
       login: `${rootPrefix}login.html`,

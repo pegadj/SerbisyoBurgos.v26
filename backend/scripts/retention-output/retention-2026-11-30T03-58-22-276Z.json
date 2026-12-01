@@ -1,0 +1,17 @@
+{
+  "createdAt": "2026-11-30T03:58:22.276Z",
+  "settings": {
+    "apply": true,
+    "noPrompt": false,
+    "recordsMonths": 24,
+    "recordsMode": "anonymize",
+    "logsMonths": 12,
+    "idPhotoDays": 0,
+    "fileDays": 7
+  },
+  "note": "Rows as they were BEFORE retention ran. Contains personal data: keep private.",
+  "requests": [],
+  "appointments": [],
+  "ratings": [],
+  "idPhotosDeleted": []
+}

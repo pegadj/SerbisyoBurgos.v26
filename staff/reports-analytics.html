@@ -339,6 +339,38 @@
                 </p>
             </div>
         </div>
+
+        <div class="chart-container" style="display:block; border-style:solid; padding:1.5rem; margin-top:1.5rem;" id="ratingsSection">
+            <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
+                <div>
+                    <h3 style="font-size:1.1rem; color:var(--brand-dark);">Service ratings and feedback</h3>
+                    <p style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">Residents rate completed requests and appointments from 1 to 5 stars.</p>
+                </div>
+                <select id="ratingsKind" aria-label="Filter ratings" style="padding:8px 12px; border:1px solid #e2e8f0; border-radius:8px; font:inherit; font-size:0.85rem;">
+                    <option value="all">All services</option>
+                    <option value="request">Service requests</option>
+                    <option value="appointment">Appointments</option>
+                </select>
+            </div>
+
+            <div style="display:grid; grid-template-columns:minmax(150px,200px) 1fr; gap:1.5rem; align-items:center;" id="ratingsTop">
+                <div style="text-align:center;">
+                    <div id="ratingsAvg" style="font-size:2.6rem; font-weight:800; color:var(--brand-dark); line-height:1;">—</div>
+                    <div id="ratingsStars" style="color:#f59e0b; font-size:1.2rem; letter-spacing:2px; margin:4px 0;"></div>
+                    <div id="ratingsCount" style="font-size:0.8rem; color:var(--text-muted);">No ratings yet</div>
+                </div>
+                <div id="ratingsBars" style="display:flex; flex-direction:column; gap:6px;"></div>
+            </div>
+
+            <div id="ratingsByServiceWrap" style="margin-top:1.4rem; display:none;">
+                <h4 style="font-size:0.9rem; color:var(--brand-dark); margin-bottom:0.5rem;">By service</h4>
+                <div id="ratingsByService" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+            </div>
+
+            <h4 style="font-size:0.9rem; color:var(--brand-dark); margin:1.4rem 0 0.5rem;">Recent feedback</h4>
+            <div id="ratingsRecent" style="display:flex; flex-direction:column; gap:10px;"></div>
+            <p id="ratingsMsg" style="font-size:0.85rem; color:var(--text-muted);" role="status"></p>
+        </div>
     </main>
     <div id="logoutModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="logoutModalTitle">
         <div class="modal-card">
@@ -606,10 +638,56 @@
             }
         }
 
+        // ---- Service ratings and feedback ----
+        function ratingEsc(v) {
+            return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        }
+        const starText = (n) => "\u2605".repeat(n) + "\u2606".repeat(5 - n);
+        async function loadRatings() {
+            const msg = document.getElementById("ratingsMsg");
+            msg.textContent = "";
+            try {
+                const kind = document.getElementById("ratingsKind").value;
+                const res = await adminFetch(`/admin/ratings?kind=${encodeURIComponent(kind)}`);
+                const data = await res.json();
+                if (!res.ok || !data?.ok) throw new Error(data?.message || "Unable to load ratings.");
+                const { summary, byService, recent } = data;
+                document.getElementById("ratingsAvg").textContent = summary.average == null ? "—" : summary.average.toFixed(1);
+                document.getElementById("ratingsStars").textContent = summary.average == null ? "" : starText(Math.round(summary.average));
+                document.getElementById("ratingsCount").textContent = summary.total ? `${summary.total} rating${summary.total === 1 ? "" : "s"}` : "No ratings yet";
+                document.getElementById("ratingsBars").innerHTML = [5, 4, 3, 2, 1].map((n) => {
+                    const c = summary.distribution[n] || 0, pct = summary.total ? Math.round((c / summary.total) * 100) : 0;
+                    return `<div style="display:flex; align-items:center; gap:10px; font-size:0.8rem; color:var(--text-muted);">
+                        <span style="width:34px;">${n} \u2605</span>
+                        <div style="flex:1; height:10px; background:#f1f5f9; border-radius:99px; overflow:hidden;"><div style="width:${pct}%; height:100%; background:#f59e0b;"></div></div>
+                        <span style="width:62px; text-align:right;">${c} (${pct}%)</span></div>`;
+                }).join("");
+                const wrap = document.getElementById("ratingsByServiceWrap");
+                wrap.style.display = byService.length ? "block" : "none";
+                document.getElementById("ratingsByService").innerHTML = byService.map((b) =>
+                    `<span style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:99px; padding:5px 12px; font-size:0.8rem; color:#166534;">${ratingEsc(b.label || "Service")} · <b>${Number(b.avg).toFixed(1)}</b> \u2605 (${b.n})</span>`).join("");
+                const box = document.getElementById("ratingsRecent");
+                if (!recent.length) { box.innerHTML = ""; msg.textContent = "No feedback yet. Residents can rate a service after it is completed."; return; }
+                box.innerHTML = recent.map((r) => `
+                    <div style="border:1px solid #e2e8f0; border-radius:12px; padding:0.8rem 1rem; background:#fff;">
+                        <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; align-items:center;">
+                            <span style="color:#f59e0b; letter-spacing:1px;" aria-label="${r.rating} out of 5">${starText(r.rating)}</span>
+                            <span style="font-size:0.75rem; color:var(--text-muted);">${ratingEsc(new Date(r.createdAt).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" }))}</span>
+                        </div>
+                        <div style="font-size:0.82rem; color:var(--text-main); margin-top:2px;"><b>${ratingEsc(r.serviceLabel || "Service")}</b> · ${r.kind === "request" ? "Request" : "Appointment"} ${ratingEsc(r.referenceNo ? "#" + r.referenceNo : "")} · ${ratingEsc(r.residentName)}</div>
+                        ${r.comment ? `<p style="font-size:0.88rem; color:#334155; margin-top:6px; line-height:1.45;">${ratingEsc(r.comment)}</p>` : '<p style="font-size:0.8rem; color:#94a3b8; margin-top:6px;">No written feedback.</p>'}
+                    </div>`).join("");
+            } catch (err) {
+                msg.textContent = err.message || "Unable to load ratings.";
+            }
+        }
+        document.getElementById("ratingsKind")?.addEventListener("change", () => void loadRatings());
+
         async function refreshReportsAnalytics() {
             const summaryResult = await loadAnalyticsSummary();
             const hourlyResult = await loadHourlyDemand();
             applyFixedDecisionInsight(summaryResult.data, hourlyResult.data);
+            await loadRatings();
         }
 
         (async function initReportsAnalytics() {

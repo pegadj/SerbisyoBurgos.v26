@@ -22,6 +22,7 @@
   var PORTALS = {
     // title = top line, subtitle = bottom line, useUserName = show the logged-in user's name as the top line instead
     "staff": { title: "Barangay Secretary", subtitle: "Secretary Portal", useUserName: false, fallbackInitials: "BS" },
+    "admin": { title: "Barangay Administrator", subtitle: "Admin Portal", useUserName: false, fallbackInitials: "BA" },
     "system-admin": { title: "System Admin", subtitle: "System Admin", useUserName: true, fallbackInitials: "SA" }
   };
   var DEFAULT_PORTAL = "staff";

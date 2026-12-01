@@ -959,6 +959,7 @@
     const ROLE_DESTINATIONS = {
         resident: () => RESIDENT_ROUTES.dashboard,
         staff: () => (window.APP_ROUTES?.staff?.dashboard || "staff/staff-dashboard.html"),
+        admin: () => (window.APP_ROUTES?.admin?.dashboard || "admin/reports.html"),
         "system-admin": () => (window.APP_ROUTES?.systemAdmin?.dashboard || "system-admin/sysad-dashboard.html")
     };
 

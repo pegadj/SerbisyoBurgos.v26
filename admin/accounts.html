@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://serbisyoburgos-ver-26.onrender.com https://sb-draft1.onrender.com https://images.unsplash.com http://localhost:4000 http://127.0.0.1:4000; connect-src 'self' https://serbisyoburgos-ver-26.onrender.com https://sb-draft1.onrender.com http://localhost:4000 http://127.0.0.1:4000; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Accounts | Admin Portal</title>
+    <link rel="manifest" href="../manifest.webmanifest">
+    <meta name="theme-color" content="#043d2e">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="SerbisyoBurgos">
+    <link rel="apple-touch-icon" href="../asset/icons/apple-touch-icon.png">
+    <script src="../shared/pwa.js" defer></script>
+    <link rel="icon" type="image/png" href="../asset/logo.png">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --brand-green: #16a34a;
+            --brand-dark: #043d2e;
+            --bg-light: #f8fafc;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --sidebar-width: 260px;
+            --white: #ffffff;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg-light); color: var(--text-main); display: flex; min-height: 100vh; }
+
+        /* SIDEBAR NAVIGATION */
+        aside {
+            width: var(--sidebar-width);
+            height: 100vh;
+            background: white;
+            border-right: 1px solid #e2e8f0;
+            position: fixed;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+        }
+
+        .sidebar-header {
+            padding: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 700;
+            color: var(--brand-dark);
+            font-size: 1.25rem;
+        }
+
+        .sidebar-header img {
+            width: 32px;
+            border-radius: 50%;
+            background: white;
+            padding: 3px;
+            border: 3px solid var(--brand-dark);
+        }
+        nav { flex-grow: 1; padding: 1rem; }
+
+        .nav-logo { display: flex; align-items: center; gap: 12px; margin-bottom: 2.5rem; text-decoration: none; }
+        .nav-logo img { height: 35px; }
+        .nav-logo span { font-weight: 700; color: var(--brand-dark); font-size: 1.25rem; }
+
+        nav { flex: 1; }
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 0.75rem 1rem;
+            text-decoration: none;
+            color: var(--text-muted);
+            border-radius: 10px;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .nav-item:hover, .nav-item.active {
+            background: #f0fdf4;
+            color: var(--brand-green);
+        }
+
+        .nav-item svg { width: 20px; height: 20px; }
+
+        .sidebar-footer {
+            padding: 1.5rem;
+            border-top: 1px solid #f1f5f9;
+            margin-top: auto;
+        }
+
+        .logout-btn {
+            width: 100%;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #fff1f2;
+            color: #e11d48;
+            border-radius: 12px;
+            font-weight: 600;
+            text-decoration: none;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+            border: none;
+            margin-top: 10px;
+        }
+
+        .logout-btn:hover {
+            background: #ffe4e6;
+        }
+
+        /* Sidebar theme */
+        aside {
+            background: #5f9632;
+            border-right: 1px solid rgba(4, 61, 46, 0.18);
+        }
+        .sidebar-header {
+            padding: 1.75rem 1.25rem 1.25rem;
+            flex-direction: column;
+            justify-content: center;
+            gap: 0.75rem;
+            color: white;
+            font-weight: 800;
+            text-align: center;
+        }
+        .sidebar-header img {
+            width: 54px !important;
+            height: 54px !important;
+            object-fit: contain;
+        }
+        .nav-item { color: rgba(255, 255, 255, 0.9); }
+        .nav-item:hover, .nav-item.active { background: #426c22; color: white; }
+        .nav-item:hover:not(.active) { background: #4f7f29; }
+        .logout-btn { background: rgba(255, 255, 255, 0.14); color: white; }
+        .logout-btn:hover,
+        .logout-btn:focus-visible { background: #b91c1c; }
+        .sidebar-footer { border-top-color: rgba(255, 255, 255, 0.18); }
+
+        /* MAIN CONTENT AREA */
+        main {
+            margin-left: var(--sidebar-width);
+            flex: 1;
+            padding: 2rem;
+        }
+
+        /* HEADER & USER PROFILE */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: var(--white);
+            padding: 6px 16px 6px 6px;
+            border-radius: 30px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .user-avatar {
+            width: 35px;
+            height: 35px;
+            background: var(--brand-green);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+        }
+
+
+        /* ACCOUNTS PAGE */
+        .card { background: var(--white); border: 1px solid #e2e8f0; border-radius: 16px; padding: 1.75rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); max-width: 640px; }
+        .card h2 { font-size: 1.1rem; color: var(--brand-dark); margin-bottom: 0.25rem; }
+        .card .hint { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.25rem; line-height: 1.45; }
+        .field { margin-bottom: 1rem; }
+        .field label { display: block; font-size: 0.8rem; font-weight: 600; color: #334155; margin-bottom: 6px; }
+        .field input[type="text"], .field input[type="email"], .field input[type="password"] {
+            width: 100%; padding: 0.7rem 0.9rem; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; font-size: 0.92rem; background: #fff; color: var(--text-main);
+        }
+        .field input:focus { outline: 2px solid #bbf7d0; border-color: var(--brand-green); }
+        .field .role-fixed { padding: 0.7rem 0.9rem; border-radius: 10px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 0.92rem; font-weight: 600; }
+        .pw-row { display: flex; gap: 8px; }
+        .pw-row input { flex: 1; min-width: 0; }
+        .btn { border: none; border-radius: 10px; padding: 0.7rem 1rem; font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
+        .btn-primary { background: var(--brand-green); color: #fff; }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-light { background: #f1f5f9; color: #334155; }
+        .form-actions { display: flex; gap: 10px; margin-top: 1.25rem; }
+        .alert { border-radius: 12px; padding: 12px 16px; font-size: 0.88rem; line-height: 1.5; margin-bottom: 1rem; display: none; }
+        .alert.show { display: block; }
+        .alert-error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+        .alert-ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+        .alert code { background: rgba(0,0,0,0.06); padding: 1px 6px; border-radius: 6px; font-size: 0.9em; user-select: all; }
+        .note { margin-top: 1.25rem; font-size: 0.8rem; color: var(--text-muted); line-height: 1.5; }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1200;
+            padding: 1rem;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal-card {
+            width: 100%;
+            max-width: 420px;
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 20px 40px rgba(2, 6, 23, 0.2);
+        }
+        .modal-title { font-size: 1.1rem; font-weight: 700; color: var(--brand-dark); margin-bottom: 0.6rem; }
+        .modal-text { font-size: 0.92rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 1.25rem; }
+        .modal-actions { display: flex; gap: 0.75rem; justify-content: flex-end; }
+        .modal-btn {
+            border: none;
+            border-radius: 10px;
+            padding: 0.65rem 1rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .modal-btn-cancel { background: #f1f5f9; color: #334155; }
+        .modal-btn-confirm { background: #e11d48; color: white; }
+
+    </style>
+</head>
+<body>
+
+    <script src="../shared/sidebar.js" data-portal="admin"></script>
+    <script src="../shared/user-badge.js"></script>
+
+    <main>
+        <div class="top-bar">
+            <div>
+                <h1 style="color: var(--brand-dark); font-weight: 800; font-size: 1.75rem;">Accounts</h1>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Create login accounts for barangay personnel.</p>
+            </div>
+
+            <user-badge></user-badge>
+        </div>
+
+        <div class="card">
+            <h2>New Barangay Secretary account</h2>
+            <p class="hint">The new account can sign in to the Barangay Secretary portal right away. Share the temporary password with the person in private, not in a group chat.</p>
+
+            <div id="formError" class="alert alert-error" role="alert"></div>
+            <div id="formOk" class="alert alert-ok" role="status"></div>
+
+            <div class="field">
+                <label for="acctName">Full name</label>
+                <input type="text" id="acctName" maxlength="120" autocomplete="off" placeholder="e.g. Maria Santos">
+            </div>
+            <div class="field">
+                <label for="acctEmail">Email (used to sign in)</label>
+                <input type="email" id="acctEmail" maxlength="254" autocomplete="off" placeholder="name@example.com">
+            </div>
+            <div class="field">
+                <label for="acctPassword">Temporary password</label>
+                <div class="pw-row">
+                    <input type="password" id="acctPassword" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters">
+                    <button type="button" class="btn btn-light" id="pwShowBtn">Show</button>
+                    <button type="button" class="btn btn-light" id="pwGenBtn">Generate</button>
+                </div>
+            </div>
+            <div class="field">
+                <label>Role</label>
+                <div class="role-fixed">Barangay Secretary</div>
+            </div>
+
+            <div class="form-actions">
+                <button type="button" class="btn btn-primary" id="createBtn">Create account</button>
+                <button type="button" class="btn btn-light" id="clearBtn">Clear</button>
+            </div>
+
+            <p class="note">Barangay Secretary accounts can manage requests, appointments, residents, announcements and surveys. Account creation is recorded in the audit trail. To deactivate or remove an account, ask the system administrator.</p>
+        </div>
+    </main>
+
+    <div id="logoutModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="logoutModalTitle">
+        <div class="modal-card">
+            <h2 class="modal-title" id="logoutModalTitle">Confirm Logout</h2>
+            <p class="modal-text">Are you sure you want to logout?</p>
+            <div class="modal-actions">
+                <button type="button" class="modal-btn modal-btn-cancel" id="logoutCancelBtn">Cancel</button>
+                <button type="button" class="modal-btn modal-btn-confirm" id="logoutConfirmBtn">Logout</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../shared/routes.js"></script>
+    <script src="../shared/maintenance-check.js"></script>
+    <script src="../shared/admin-access.js"></script>
+    <script>
+        const API_BASE_URL = (typeof window.API_BASE_URL === "string" && window.API_BASE_URL.trim()) || "";
+        const COMMON_ROUTES = window.APP_ROUTES?.common || { landing: "../index.html" };
+
+        function getAdminAccessToken() {
+            try {
+                const raw = sessionStorage.getItem("adminAuth");
+                if (!raw) return null;
+                return JSON.parse(raw)?.session?.accessToken || null;
+            } catch (_e) {
+                return null;
+            }
+        }
+
+        async function adminFetch(path, options = {}) {
+            const token = getAdminAccessToken();
+            const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+            if (token) headers.Authorization = `Bearer ${token}`;
+            return fetch(`${API_BASE_URL}${path}`, { cache: "no-store", ...options, headers });
+        }
+
+        const nameEl = document.getElementById("acctName");
+        const emailEl = document.getElementById("acctEmail");
+        const pwEl = document.getElementById("acctPassword");
+        const errBox = document.getElementById("formError");
+        const okBox = document.getElementById("formOk");
+        const createBtn = document.getElementById("createBtn");
+        const showBtn = document.getElementById("pwShowBtn");
+
+        function showError(text) {
+            okBox.classList.remove("show");
+            errBox.textContent = text;
+            errBox.classList.add("show");
+        }
+        function clearMessages() {
+            errBox.classList.remove("show");
+            okBox.classList.remove("show");
+        }
+        function resetFields() {
+            nameEl.value = ""; emailEl.value = ""; pwEl.value = ""; pwEl.type = "password";
+            showBtn.textContent = "Show";
+        }
+
+        function generatePassword() {
+            // No look-alike characters (0/O, 1/l/I) so it can be read out or typed without mistakes.
+            const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+            const bytes = new Uint32Array(12);
+            crypto.getRandomValues(bytes);
+            return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+        }
+
+        document.getElementById("pwGenBtn").addEventListener("click", () => {
+            pwEl.value = generatePassword();
+            pwEl.type = "text";
+            showBtn.textContent = "Hide";
+        });
+        showBtn.addEventListener("click", () => {
+            const show = pwEl.type === "password";
+            pwEl.type = show ? "text" : "password";
+            showBtn.textContent = show ? "Hide" : "Show";
+        });
+        document.getElementById("clearBtn").addEventListener("click", () => { resetFields(); clearMessages(); });
+
+        createBtn.addEventListener("click", async () => {
+            clearMessages();
+            const fullName = nameEl.value.trim();
+            const email = emailEl.value.trim();
+            const password = pwEl.value;
+            if (!fullName || !email || !password) return showError("Please fill in the full name, email and temporary password.");
+            if (password.length < 8) return showError("The password must be at least 8 characters long.");
+
+            createBtn.disabled = true;
+            createBtn.textContent = "Creating…";
+            try {
+                const res = await adminFetch("/admin/staff", {
+                    method: "POST",
+                    body: JSON.stringify({ fullName, email, password, role: "staff" })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data?.ok) {
+                    showError(data?.message || "Unable to create the account.");
+                    return;
+                }
+                okBox.textContent = "";
+                const lead = document.createElement("div");
+                lead.textContent = `Account created for ${data.user?.fullName || fullName} (${data.user?.email || email}). Temporary password: `;
+                const code = document.createElement("code");
+                code.textContent = password;
+                lead.appendChild(code);
+                const tip = document.createElement("div");
+                tip.style.marginTop = "6px";
+                tip.textContent = "Give it to the person now. It is not shown again once you leave or clear this page.";
+                okBox.append(lead, tip);
+                okBox.classList.add("show");
+                resetFields();
+            } catch (_err) {
+                showError("Unable to reach the server. Please try again.");
+            } finally {
+                createBtn.disabled = false;
+                createBtn.textContent = "Create account";
+            }
+        });
+
+        (async function initAccountsPage() {
+            await window.SB_ADMIN_ACCESS?.requireRole?.("admin");
+        })();
+
+        const logoutModal = document.getElementById("logoutModal");
+        const logoutCancelBtn = document.getElementById("logoutCancelBtn");
+        const logoutConfirmBtn = document.getElementById("logoutConfirmBtn");
+
+        function handleLogout(event) {
+            event?.preventDefault?.();
+            logoutModal.classList.add("show");
+        }
+        function closeLogoutModal() {
+            logoutModal.classList.remove("show");
+        }
+        logoutCancelBtn?.addEventListener("click", closeLogoutModal);
+        logoutModal?.addEventListener("click", (event) => {
+            if (event.target === logoutModal) closeLogoutModal();
+        });
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") closeLogoutModal();
+        });
+        logoutConfirmBtn?.addEventListener("click", () => {
+            closeLogoutModal();
+            if (window.APP_NAV?.logout) {
+                window.APP_NAV.logout();
+                return;
+            }
+            sessionStorage.removeItem("adminAuth");
+            window.location.href = COMMON_ROUTES.landing;
+        });
+    </script>
+</body>
+</html>

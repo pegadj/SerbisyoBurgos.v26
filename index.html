@@ -194,18 +194,6 @@
             transition: width 2s ease-in-out;
         }
 
-        .announcement-pill {
-            position: absolute;
-            bottom: -15px;
-            right: -10px;
-            background: #ffffff;
-            padding: 12px 24px;
-            border-radius: 14px;
-            font-weight: 700;
-            color: var(--primary-green);
-            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-        }
-
         /* Scroll indicator */
         .scroll-hint {
             position: absolute;
@@ -233,6 +221,30 @@
         }
 
         #home { position: relative; }
+
+        /* ─── ABOUT SECTION ──────────────────────────── */
+        #about {
+            background: var(--primary-green);
+            justify-content: center;
+            align-items: center;
+            padding: 4rem 2rem;
+        }
+        .section-card.wide { max-width: 980px; text-align: left; }
+        .section-card.wide > h1 { text-align: center; }
+        .about-lead { font-size: 1rem; line-height: 1.65; color: #2d3748; margin: 0 0 1.4rem; text-align: center; max-width: 760px; margin-left: auto; margin-right: auto; }
+        .facts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.9rem; margin-bottom: 1.6rem; }
+        .fact { background: rgba(255,255,255,0.7); border-radius: 14px; padding: 0.9rem 1rem; text-align: center; }
+        .fact b { display: block; font-size: 1.35rem; color: var(--primary-green); font-weight: 800; line-height: 1.2; }
+        .fact span { font-size: 0.78rem; color: #4a5568; }
+        .about-block { margin-top: 1.5rem; padding-top: 1.2rem; border-top: 1px solid rgba(0,0,0,0.08); }
+        .about-block h3 { margin: 0 0 0.7rem; font-size: 1.1rem; color: var(--primary-green); font-weight: 800; }
+        .about-block p { margin: 0; font-size: 0.92rem; line-height: 1.65; color: #4a5568; white-space: pre-line; }
+        .tile-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.8rem; }
+        .tile { background: rgba(255,255,255,0.7); border-radius: 12px; padding: 0.85rem 1rem; }
+        .tile b { display: block; color: var(--primary-green); font-size: 0.95rem; margin-bottom: 2px; }
+        .tile span { font-size: 0.82rem; color: #4a5568; line-height: 1.5; display: block; }
+        .tile .tile-sub { color: #16a34a; font-weight: 700; font-size: 0.75rem; text-transform: uppercase; letter-spacing: .03em; }
+        section[hidden], .about-block[hidden] { display: none !important; }
 
         /* ─── HOW IT WORKS SECTION ───────────────────── */
         #how-it-works {
@@ -398,6 +410,7 @@
             <img src="asset/logo.png" alt="Barangay Logo" class="logo-nav">
         </a>
         <div class="nav-buttons">
+            <a href="#about" class="btn-nav" onclick="navScroll('about'); return false;">About</a>
             <a href="#how-it-works" class="btn-nav" onclick="navScroll('how-it-works'); return false;">How It Works</a>
             <a href="#contact" class="btn-nav" onclick="navScroll('contact'); return false;">Contact Us</a>
             <a href="login.html" class="btn-residents">Log In</a>
@@ -432,19 +445,36 @@
                             <span>75% Complete</span>
                         </div>
                     </div>
-                    <div class="announcement-pill">📢 New Announcement</div>
                 </div>
             </div>
         </main>
 
         <!-- Scroll down hint -->
-        <a class="scroll-hint" onclick="navScroll('how-it-works'); return false;" href="#how-it-works">
+        <a class="scroll-hint" onclick="navScroll('about'); return false;" href="#about">
             <span>Scroll Down</span>
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
         </a>
     </section>
 
-    <!-- ── SECTION 2: HOW IT WORKS ── -->
+    <!-- ── SECTION 2: ABOUT BARANGAY BURGOS (filled from /public/barangay-profile; edit db/src/config/barangayProfile.js) ── -->
+    <section id="about">
+        <div style="flex:1; display:flex; align-items:center; justify-content:center; padding:4rem 2rem; width:100%;">
+            <div class="section-card wide" id="about-card">
+                <h1>About Barangay Burgos</h1>
+                <p class="about-lead" id="aboutLead">Barangay Burgos, formerly known as Poblacion, is one of the 18 barangays of the Municipality of San Marcelino in the province of Zambales, Central Luzon.</p>
+                <div class="facts-grid" id="aboutFacts"></div>
+                <div class="about-block" id="blkHistory" hidden><h3>Our History</h3><p id="txtHistory"></p></div>
+                <div class="about-block" id="blkMission" hidden><h3>Mission and Vision</h3><p id="txtMission"></p></div>
+                <div class="about-block" id="blkOfficials" hidden><h3>Barangay Officials</h3><div class="tile-grid" id="gridOfficials"></div></div>
+                <div class="about-block" id="blkPrograms" hidden><h3>Programs and Services</h3><div class="tile-grid" id="gridPrograms"></div></div>
+                <div class="about-block" id="blkFacilities" hidden><h3>Places and Facilities</h3><div class="tile-grid" id="gridFacilities"></div></div>
+                <div class="about-block" id="blkEvents" hidden><h3>Events and Celebrations</h3><div class="tile-grid" id="gridEvents"></div></div>
+                <div class="about-block" id="blkHotlines" hidden><h3>Emergency and Hotline Numbers</h3><div class="tile-grid" id="gridHotlines"></div></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ── SECTION 3: HOW IT WORKS ── -->
     <section id="how-it-works">
         <div style="flex:1; display:flex; align-items:center; justify-content:center; padding:4rem 2rem; width:100%;">
             <div class="section-card" id="hiw-card">
@@ -477,7 +507,7 @@
         </div>
     </section>
 
-    <!-- ── SECTION 3: CONTACT ── -->
+    <!-- ── SECTION 4: CONTACT ── -->
     <section id="contact">
         <div style="flex:1; display:flex; align-items:center; justify-content:center; padding:4rem 2rem; width:100%;">
             <div class="section-card" id="contact-card">
@@ -544,7 +574,7 @@
 
         /* ── Navbar active underline on nav buttons ── */
         const navBtns = document.querySelectorAll('.btn-nav[onclick]');
-        const sections = ['how-it-works', 'contact'];
+        const sections = ['about', 'how-it-works', 'contact'];
 
         window.addEventListener('scroll', () => {
             // Navbar shadow
@@ -584,8 +614,39 @@
             });
         }, { threshold: 0.15 });
 
+        observer.observe(document.getElementById('about-card'));
         observer.observe(document.getElementById('hiw-card'));
         observer.observe(document.getElementById('contact-card'));
+
+        /* ── About Barangay Burgos: facts, history, officials... from the barangay profile ── */
+        (function loadBarangayProfile() {
+            const base = (typeof window.API_BASE_URL === 'string' && window.API_BASE_URL.trim()) || '';
+            const $ = (id) => document.getElementById(id);
+            const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+            const tile = (title, body, sub) => { const t = el('div', 'tile'); if (sub) t.appendChild(el('span', 'tile-sub', sub)); t.appendChild(el('b', '', title)); if (body) t.appendChild(el('span', '', body)); return t; };
+            const fill = (blockId, gridId, tiles) => { const g = $(gridId); g.textContent = ''; tiles.forEach((t) => g.appendChild(t)); $(blockId).hidden = tiles.length === 0; };
+            const has = (v) => typeof v === 'string' && v.trim().length > 0;
+
+            fetch(`${base}/public/barangay-profile`).then((r) => r.json()).then((data) => {
+                const p = data && data.profile;
+                if (!p) return;
+                if (has(p.about)) $('aboutLead').textContent = p.about;
+
+                const facts = $('aboutFacts'); facts.textContent = '';
+                const addFact = (value, label) => { const f = el('div', 'fact'); f.appendChild(el('b', '', value)); f.appendChild(el('span', '', label)); facts.appendChild(f); };
+                if (p.formerName) addFact(p.formerName, 'Former name');
+                if (p.municipality) addFact(p.municipality, 'Municipality');
+                if (p.province) addFact(p.province, p.region || 'Province');
+
+                if (has(p.history)) { $('txtHistory').textContent = p.history; $('blkHistory').hidden = false; }
+                if (has(p.mission)) { $('txtMission').textContent = p.mission; $('blkMission').hidden = false; }
+                fill('blkOfficials', 'gridOfficials', (p.officials || []).filter((o) => has(o.name)).map((o) => tile(o.name, '', o.position)));
+                fill('blkPrograms', 'gridPrograms', (p.programs || []).filter((x) => has(x.title)).map((x) => tile(x.title, x.description)));
+                fill('blkFacilities', 'gridFacilities', (p.facilities || []).filter((x) => has(x.name)).map((x) => tile(x.name, x.description)));
+                fill('blkEvents', 'gridEvents', (p.events || []).filter((x) => has(x.title)).map((x) => tile(x.title, x.description, x.when)));
+                fill('blkHotlines', 'gridHotlines', (p.hotlines || []).filter((x) => has(x.name) && has(x.number)).map((x) => tile(x.number, '', x.name)));
+            }).catch(() => { /* the short text already in the page stays as the fallback */ });
+        })();
 
         /* ── Progress bar ── */
         window.addEventListener('load', () => {

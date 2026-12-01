@@ -36,7 +36,11 @@ const pool = new Pool({
   ssl: sslOption(),
   max: Number(process.env.PG_POOL_MAX || 10),
   connectionTimeoutMillis: 10000,
-  idleTimeoutMillis: 30000,
+  // Hosted databases (Render, Supabase, poolers) silently drop connections that sit idle. Closing idle ones
+  // early and sending TCP keep-alives stops the next query from landing on a dead socket (ECONNRESET).
+  idleTimeoutMillis: Number(process.env.PG_IDLE_TIMEOUT_MS || 10000),
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10000,
 });
 
 pool.on('error', (err) => {

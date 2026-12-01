@@ -336,6 +336,16 @@
             gap: 10px;
         }
 
+        #addServiceModal .modal-content { max-height: 90vh; overflow-y: auto; }
+        .tpl-box { border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.9rem; background: #f8fafc; }
+        .tpl-box .tpl-note { font-size: 0.78rem; color: #64748b; line-height: 1.45; margin: 0 0 0.7rem; }
+        .tpl-tabs { display: flex; gap: 0.4rem; margin-bottom: 0.7rem; }
+        .tpl-tab { border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 8px; padding: 6px 12px; font-size: 0.82rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+        .tpl-tab[aria-selected="true"] { background: var(--brand-green); border-color: var(--brand-green); color: #fff; }
+        .tpl-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.5rem 0; }
+        .tpl-chip { border: 1px solid #bbf7d0; background: #f0fdf4; color: #166534; border-radius: 20px; padding: 3px 10px; font-size: 0.74rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+        .tpl-chip:hover { background: #dcfce7; }
+        #addTemplateText { width: 100%; min-height: 170px; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px; font: inherit; font-size: 0.88rem; line-height: 1.45; resize: vertical; }
         .btn-secondary { background: #e2e8f0; color: var(--text-main); border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
         .btn-save { background: var(--brand-green); color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
         .btn-save.danger { background: #dc2626; }
@@ -370,8 +380,8 @@
         #appointmentTypesCard label, #siteInfoCard label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; color: var(--text-main); }
         #appointmentTypesCard input[type="text"], #siteInfoCard input[type="text"] { width: 100%; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-family: inherit; font-size: 0.95rem; }
         .sm-value-card { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 8px; }
-        .sm-value-card button { color: #dc2626; border: none; background: none; cursor: pointer; width: 34px; height: 34px; border-radius: 8px; font-size: 1rem; }
-        .sm-value-card button:hover { background: #fee2e2; }
+        .sm-value-card button:not(.icon-btn) { color: #dc2626; border: none; background: none; cursor: pointer; width: 34px; height: 34px; border-radius: 8px; font-size: 1rem; }
+        .sm-value-card button:not(.icon-btn):hover { background: #fee2e2; }
         @media (max-width: 720px) { .sm-form-grid { grid-template-columns: 1fr; } .sm-span-2 { grid-column: span 1; } }
             #configModal .modal-content { max-height: 90vh; overflow-y: auto; }
     </style>
@@ -386,7 +396,7 @@
         <div class="top-bar">
             <div>
                 <h1 style="color: var(--brand-dark); font-weight: 800; font-size: 1.75rem;">Portal Configuration</h1>
-                <p style="color: var(--text-muted); font-size: 0.9rem;">Configure services and requirements, appointment types, and contact details.</p>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Configure services and requirements, modes of appointment, and contact details.</p>
             </div>
 
             <user-badge></user-badge>
@@ -398,12 +408,15 @@
                     <h2 style="color: var(--brand-dark); font-weight: 700; font-size: 1.25rem;">Service and Requirements Management</h2>
                     <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.25rem;">Configure available services, required documents, and processing times.</p>
                 </div>
+                <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
                 <div class="search-container">
                     <svg class="search-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <circle cx="11" cy="11" r="8"></circle>
                         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                     </svg>
                     <input type="text" id="searchServices" class="search-bar" placeholder="Search services..." onkeyup="searchServices()">
+                </div>
+                    <button type="button" class="btn-save" id="btnAddService" style="white-space:nowrap;">+ Add Service</button>
                 </div>
             </div>
             <table>
@@ -412,6 +425,7 @@
                         <th>Service Name</th>
                         <th>Required Documents</th>
                         <th>Processing Time</th>
+                        <th>Validity</th>
                         <th>Service Status</th>
                         <th>Action</th>
                     </tr>
@@ -422,7 +436,7 @@
 
         <div class="card" id="appointmentTypesCard" style="margin-top: 2rem;">
             <div class="card-header" style="margin-bottom: 1rem;">
-                <h2 style="color: var(--brand-dark); font-weight: 700; font-size: 1.25rem;">Appointment Types</h2>
+                <h2 style="color: var(--brand-dark); font-weight: 700; font-size: 1.25rem;">Modes of Appointment</h2>
                 <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.25rem;">The types of scheduled visits residents can choose when booking an appointment.</p>
             </div>
             <form id="addAppointmentTypeForm" class="sm-input-group" action="#" method="post">
@@ -476,6 +490,18 @@
                         <option value="1-2 Days">1-2 Working Days</option>
                     </select>
                 </div>
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label style="display:block; font-weight:600; margin-bottom: 5px;">Validity</label>
+                    <select id="addServiceValidity" style="width:100%; padding:10px; border:1px solid #e2e8f0; border-radius:8px;">
+                        <option value="">Not specified</option>
+                        <option value="1 month">1 month</option>
+                        <option value="3 months">3 months</option>
+                        <option value="6 months">6 months</option>
+                        <option value="1 year">1 year</option>
+                        <option value="One-time use">One-time use</option>
+                    </select>
+                    <p style="margin-top:6px;font-size:0.72rem;color:#64748b;">How long the issued certificate stays valid. Residents see this when requesting.</p>
+                </div>
                 <div class="form-group">
                     <label style="display:block; font-weight:600; margin-bottom: 5px;">Service Status</label>
                     <select id="addServiceStatus" style="width:100%; padding:10px; border:1px solid #e2e8f0; border-radius:8px;">
@@ -486,6 +512,27 @@
                     <p style="margin-top:8px;font-size:0.72rem;color:#64748b;line-height:1.35;">
                         Only <strong>Active</strong> services appear in the resident &quot;Request Service&quot; form. Under Review and Inactive are hidden there.
                     </p>
+                </div>
+                <div class="form-group" style="margin: 1rem 0;">
+                    <label style="display:block; font-weight:600; margin-bottom: 5px;">Document Template <span style="font-weight:400;color:#64748b;">(optional)</span></label>
+                    <div class="tpl-box">
+                        <p class="tpl-note">The <strong>header, footer and border</strong> are the same for every document, so you only provide the <strong>content</strong>. Use fields such as <code>{{FULL_NAME}}</code> to be filled in when the document is generated. You can also add the template later from Configure.</p>
+                        <div class="tpl-tabs" role="tablist">
+                            <button type="button" class="tpl-tab" id="addTplTabWrite" role="tab" aria-selected="true">Write content</button>
+                            <button type="button" class="tpl-tab" id="addTplTabUpload" role="tab" aria-selected="false">Upload Word file</button>
+                        </div>
+                        <div id="addTplWrite">
+                            <div class="tpl-chips" id="addTplChips" aria-label="Insert a field"></div>
+                            <textarea id="addTemplateText" placeholder="# CERTIFICATION&#10;&#10;This is to certify that {{FULL_NAME}}, of legal age, a resident of {{ADDRESS}}, is known to this office.&#10;&#10;This certification is issued this {{DAY}}{{ORDINAL}} day of {{MONTH}} {{YEAR}} for {{PURPOSE}}."></textarea>
+                            <p class="tpl-note" style="margin:0.4rem 0 0;">Start a line with <code>#</code> for a centered heading. Leave a blank line between paragraphs. The signature block is added automatically.</p>
+                        </div>
+                        <div id="addTplUpload" hidden>
+                            <input type="file" id="addTemplateFile" accept=".docx" style="display:none;">
+                            <button type="button" class="btn-secondary" id="addTemplatePick">Choose .docx</button>
+                            <span id="addTemplateFileName" style="font-size:0.85rem;color:#64748b;margin-left:8px;">No file chosen.</span>
+                            <p class="tpl-note" style="margin:0.6rem 0 0;">Upload only the body text of the document. Letterhead, footer and border in the Word file are not used.</p>
+                        </div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn-secondary" onclick="closeAddModal()">Cancel</button>
@@ -514,6 +561,18 @@
                     </select>
                 </div>
 
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label style="display:block; font-weight:600; margin-bottom: 5px;">Validity</label>
+                    <select id="editValidity" style="width:100%; padding:10px; border:1px solid #e2e8f0; border-radius:8px;">
+                        <option value="">Not specified</option>
+                        <option value="1 month">1 month</option>
+                        <option value="3 months">3 months</option>
+                        <option value="6 months">6 months</option>
+                        <option value="1 year">1 year</option>
+                        <option value="One-time use">One-time use</option>
+                    </select>
+                    <p style="margin-top:6px;font-size:0.72rem;color:#64748b;">How long the issued certificate stays valid. Residents see this when requesting.</p>
+                </div>
                 <div class="form-group">
                     <label style="display:block; font-weight:600; margin-bottom: 5px;">Service Status</label>
                     <select id="editStatus" style="width:100%; padding:10px; border:1px solid #e2e8f0; border-radius:8px;">
@@ -630,6 +689,13 @@
             return escapeHtml(v);
         }
 
+        function syncValiditySelect(selectEl, storedValue) {
+            if (!selectEl) return;
+            const v = String(storedValue || "").trim();
+            if (v && ![...selectEl.options].some((o) => o.value === v)) selectEl.add(new Option(v, v));   // keep a custom value instead of losing it
+            selectEl.value = v;
+        }
+
         function syncProcessingSelect(selectEl, storedValue) {
             if (!selectEl) return;
             const allowed = new Set(["Same Day", "1-2 Days"]);
@@ -683,18 +749,18 @@
             const tbody = document.getElementById("serviceCatalogBody");
             if (!tbody) return;
             tbody.innerHTML =
-                '<tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--text-muted);">Loading services…</td></tr>';
+                '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-muted);">Loading services…</td></tr>';
             try {
                 const response = await adminFetch("/admin/service-catalog");
                 const result = await response.json();
                 if (!response.ok || !result?.ok) {
-                    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:2rem;color:#b91c1c;">Unable to load services. Sign in as admin and apply the latest database migration.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:2rem;color:#b91c1c;">Unable to load services. Sign in as admin and apply the latest database migration.</td></tr>`;
                     return;
                 }
                 serviceCatalogCache = Array.isArray(result.services) ? result.services : [];
                 if (!serviceCatalogCache.length) {
                     tbody.innerHTML =
-                        '<tr><td colspan="5" style="text-align:center;padding:2rem;color:var(--text-muted);">No active services.</td></tr>';
+                        '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--text-muted);">No active services.</td></tr>';
                     return;
                 }
                 tbody.innerHTML = serviceCatalogCache
@@ -707,6 +773,7 @@
                             <td style="font-weight: 600;">${name}${svc.hasTemplate ? `<div style="font-size:0.72rem;font-weight:500;color:#16a34a;margin-top:2px;">Template: ${escapeHtml(svc.templateFileName || "uploaded")}</div>` : ""}</td>
                             <td>${docs}</td>
                             <td>${timeLabel}</td>
+                            <td>${escapeHtml(svc.validity || "—")}</td>
                             <td>${statusBadgeHtml(svc.status)}</td>
                             <td>
                                 <button type="button" class="icon-btn btn-config" data-action="configure" data-id="${escapeHtml(String(svc.id))}" data-tooltip="Configure service" aria-label="Configure service">
@@ -734,7 +801,7 @@
                 });
             } catch (_err) {
                 tbody.innerHTML =
-                    '<tr><td colspan="5" style="text-align:center;padding:2rem;color:#b91c1c;">Could not reach the server to load services.</td></tr>';
+                    '<tr><td colspan="6" style="text-align:center;padding:2rem;color:#b91c1c;">Could not reach the server to load services.</td></tr>';
             }
         }
 
@@ -743,6 +810,7 @@
             document.getElementById("modalTitle").innerText = `Configure: ${svc.name}`;
             document.getElementById("editDocs").value = svc.requiredDocuments || "";
             syncProcessingSelect(document.getElementById("editTime"), svc.processingTime);
+            syncValiditySelect(document.getElementById("editValidity"), svc.validity);
             document.getElementById("editStatus").value = svc.status || "Active";
             renderTemplateStatus(svc);
             document.getElementById("configModal").style.display = "flex";
@@ -761,6 +829,7 @@
             const payload = {
                 requiredDocuments: document.getElementById("editDocs").value,
                 processingTime: document.getElementById("editTime").value,
+                validity: document.getElementById("editValidity").value,
                 status: document.getElementById("editStatus").value
             };
             const response = await adminFetch(`/admin/service-catalog/${editingServiceId}`, {
@@ -789,12 +858,94 @@
             document.getElementById("addServiceName").value = "";
             document.getElementById("addServiceDocs").value = "";
             document.getElementById("addServiceTime").value = "1-2 Days";
+            document.getElementById("addServiceValidity").value = "";
             document.getElementById("addServiceStatus").value = "Active";
+            resetAddTemplate();
             document.getElementById("addServiceModal").style.display = "flex";
         }
 
         function closeAddModal() {
             document.getElementById("addServiceModal").style.display = "none";
+        }
+
+        // ---- Template inside the Add Service popup (the body only: header, footer and border are shared) ----
+        const TEMPLATE_FIELDS = [
+            ["FULL_NAME", "Full name"], ["ADDRESS", "Address"], ["PURPOSE", "Purpose"], ["DATE_OF_BIRTH", "Date of birth"],
+            ["PLACE_OF_BIRTH", "Place of birth"], ["CIVIL_STATUS", "Civil status"], ["GENDER", "Gender"],
+            ["DATE_ISSUED", "Date issued"], ["DAY", "Day"], ["ORDINAL", "st/nd/rd/th"], ["MONTH", "Month"], ["YEAR", "Year"], ["PHOTO", "2x2 photo"]
+        ];
+        let addTplMode = "write";      // "write" | "upload"
+        let addTplUpload = null;       // { fileName, html } once a Word file was read
+
+        function setAddTplMode(mode) {
+            addTplMode = mode;
+            document.getElementById("addTplTabWrite").setAttribute("aria-selected", String(mode === "write"));
+            document.getElementById("addTplTabUpload").setAttribute("aria-selected", String(mode === "upload"));
+            document.getElementById("addTplWrite").hidden = mode !== "write";
+            document.getElementById("addTplUpload").hidden = mode !== "upload";
+        }
+        function resetAddTemplate() {
+            addTplUpload = null;
+            document.getElementById("addTemplateText").value = "";
+            document.getElementById("addTemplateFileName").textContent = "No file chosen.";
+            setAddTplMode("write");
+        }
+        document.getElementById("addTplChips").innerHTML = TEMPLATE_FIELDS
+            .map(([key, label]) => `<button type="button" class="tpl-chip" data-key="${key}" title="Insert {{${key}}}">${label}</button>`).join("");
+        document.getElementById("addTplChips").addEventListener("click", (event) => {
+            const chip = event.target.closest(".tpl-chip");
+            if (!chip) return;
+            const box = document.getElementById("addTemplateText");
+            const token = `{{${chip.dataset.key}}}`;
+            const start = box.selectionStart ?? box.value.length, end = box.selectionEnd ?? start;
+            box.value = box.value.slice(0, start) + token + box.value.slice(end);
+            box.focus();
+            box.selectionStart = box.selectionEnd = start + token.length;
+        });
+        document.getElementById("addTplTabWrite").addEventListener("click", () => setAddTplMode("write"));
+        document.getElementById("addTplTabUpload").addEventListener("click", () => setAddTplMode("upload"));
+        document.getElementById("addTemplatePick").addEventListener("click", () => document.getElementById("addTemplateFile").click());
+        document.getElementById("addTemplateFile").addEventListener("change", async (event) => {
+            const input = event.currentTarget;
+            const file = input.files && input.files[0];
+            input.value = "";
+            if (!file) return;
+            const fail = (message) => showDialog({ title: "Template", message, confirmLabel: "OK" });
+            if (!/\.docx$/i.test(file.name)) { await fail("Please choose a Word document (.docx)."); return; }
+            if (!window.mammoth) { await fail("The Word converter could not load. Check your internet connection and refresh the page."); return; }
+            try {
+                const result = await window.mammoth.convertToHtml(
+                    { arrayBuffer: await file.arrayBuffer() },
+                    { convertImage: window.mammoth.images.imgElement(() => Promise.resolve({ src: "" })) }
+                );
+                const html = String(result.value || "").replace(/<img[^>]*>/gi, "").trim();
+                if (!html) { await fail("The document has no text in it."); return; }
+                addTplUpload = { fileName: file.name, html };
+                document.getElementById("addTemplateFileName").textContent = file.name;
+            } catch (_e) {
+                await fail("That file could not be read. Make sure it is a valid .docx file.");
+            }
+        });
+
+        function escapeTplHtml(v) {
+            return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+        // Typed text -> the same simple HTML a Word upload produces ("# " = heading, blank line = new paragraph).
+        function templateTextToHtml(text) {
+            return String(text || "").replace(/\r\n/g, "\n").split(/\n\s*\n/).map((block) => block.trim()).filter(Boolean).map((block) => {
+                if (/^#\s+/.test(block)) {
+                    const lines = block.split("\n");
+                    const heading = `<h2>${escapeTplHtml(lines[0].replace(/^#\s+/, ""))}</h2>`;
+                    const rest = lines.slice(1).join("\n").trim();
+                    return heading + (rest ? `<p>${escapeTplHtml(rest).replace(/\n/g, "<br>")}</p>` : "");
+                }
+                return `<p>${escapeTplHtml(block).replace(/\n/g, "<br>")}</p>`;
+            }).join("");
+        }
+        function pendingTemplate() {
+            if (addTplMode === "upload") return addTplUpload ? { fileName: addTplUpload.fileName, html: addTplUpload.html } : null;
+            const html = templateTextToHtml(document.getElementById("addTemplateText").value);
+            return html ? { fileName: "Typed in Portal Configuration", html } : null;
         }
 
         async function submitAddService() {
@@ -813,6 +964,7 @@
                     name,
                     requiredDocuments: document.getElementById("addServiceDocs").value.trim(),
                     processingTime: document.getElementById("addServiceTime").value,
+                    validity: document.getElementById("addServiceValidity").value,
                     status: document.getElementById("addServiceStatus").value
                 })
             });
@@ -825,8 +977,30 @@
                 });
                 return;
             }
+            const template = pendingTemplate();
+            let templateError = "";
+            const newId = result?.service?.id;
+            if (template && newId) {
+                try {
+                    const tplRes = await adminFetch(`/admin/service-catalog/${encodeURIComponent(newId)}/template`, {
+                        method: "PUT",
+                        body: JSON.stringify(template)
+                    });
+                    const tplJson = await tplRes.json().catch(() => ({}));
+                    if (!tplRes.ok || !tplJson?.ok) templateError = tplJson?.message || "The template could not be saved.";
+                } catch (_e) { templateError = "The template could not be saved."; }
+            } else if (template) {
+                templateError = "The template could not be attached.";
+            }
             closeAddModal();
-            loadServices();
+            await loadServices();
+            if (templateError) {
+                await showDialog({
+                    title: "Service Added",
+                    message: `The service was added, but its document template was not saved (${templateError}) Open Configure on the service to add it again.`,
+                    confirmLabel: "OK"
+                });
+            }
         }
 
         async function archiveServiceById(id) {
@@ -936,11 +1110,13 @@ document.getElementById("btnAddService")?.addEventListener("click", openAddModal
                     row.className = "sm-value-card";
                     const label = document.createElement("span");
                     label.textContent = p.label;
+                    // Same archive icon button as the services table above.
                     const btn = document.createElement("button");
                     btn.type = "button";
-                    btn.title = "Remove appointment type";
-                    btn.setAttribute("aria-label", "Remove " + p.label);
-                    btn.textContent = "\u{1F5D1}";
+                    btn.className = "icon-btn btn-archive";
+                    btn.dataset.tooltip = "Archive mode";
+                    btn.setAttribute("aria-label", "Archive " + p.label);
+                    btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"></polyline><rect x="1" y="3" width="22" height="5"></rect><line x1="10" y1="12" x2="14" y2="12"></line></svg>';
                     btn.addEventListener("click", () => removeAppointmentType(p.id, p.label));
                     row.append(label, btn);
                     list.appendChild(row);
@@ -955,9 +1131,9 @@ document.getElementById("btnAddService")?.addEventListener("click", openAddModal
 
         async function removeAppointmentType(id, label) {
             const ok = await showDialog({
-                title: "Remove Appointment Type",
-                message: `Remove "${label}"? It will be hidden from booking forms and filters. Existing appointments that already use it are kept.`,
-                confirmLabel: "Remove",
+                title: "Archive Appointment Mode",
+                message: `Archive "${label}"? It will be hidden from booking forms and filters. Existing appointments that already use it are kept.`,
+                confirmLabel: "Archive",
                 cancelLabel: "Cancel",
                 danger: true
             });
@@ -965,10 +1141,10 @@ document.getElementById("btnAddService")?.addEventListener("click", openAddModal
             const res = await adminFetch(`/admin/appointment-purpose-types/${encodeURIComponent(id)}`, { method: "DELETE" });
             const json = await res.json().catch(() => ({}));
             if (!res.ok || !json?.ok) {
-                setInlineMessage("appointmentTypesMessage", json?.message || "Could not remove appointment type.", true);
+                setInlineMessage("appointmentTypesMessage", json?.message || "Could not archive the appointment mode.", true);
                 return;
             }
-            setInlineMessage("appointmentTypesMessage", "Appointment type removed.", false);
+            setInlineMessage("appointmentTypesMessage", "Appointment mode archived.", false);
             await loadAppointmentTypes();
         }
 

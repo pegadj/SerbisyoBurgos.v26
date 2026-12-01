@@ -16,6 +16,7 @@
 
   var roleHomes = {
     staff: (routes.staff && routes.staff.dashboard) || "../staff/staff-dashboard.html",
+    admin: (routes.admin && routes.admin.dashboard) || "../admin/reports.html",
     "system-admin": (routes.systemAdmin && routes.systemAdmin.dashboard) || "../system-admin/sysad-dashboard.html"
   };
 

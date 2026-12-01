@@ -394,6 +394,16 @@ color: white;
         .av-owner-results button:hover { background: #f0fdf4; }
         .av-owner-chip { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; border-radius: 9px; padding: 0.45rem 0.7rem; font-size: 0.85rem; margin-top: 6px; }
         .av-link-btn { background: none; border: none; color: #166534; font-weight: 700; cursor: pointer; font-size: 0.8rem; font-family: inherit; }
+        .av-pet-thumb { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: #e2e8f0; flex: none; display: inline-flex; align-items: center; justify-content: center; color: #64748b; overflow: hidden; }
+        .av-pet-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .av-pet-thumb svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
+        .av-pet-cell { display: flex; align-items: center; gap: 0.7rem; }
+        .av-photo-row { display: flex; gap: 1rem; align-items: center; }
+        .av-photo-box { width: 96px; height: 96px; flex: none; border: 2px dashed #cbd5e1; border-radius: 12px; background: #f8fafc; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 0.7rem; color: var(--text-muted); overflow: hidden; }
+        .av-photo-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .av-profile-head { display: flex; gap: 1.1rem; align-items: center; margin-bottom: 1rem; }
+        .av-profile-photo { width: 120px; height: 120px; border-radius: 14px; background: #f1f5f9; overflow: hidden; flex: none; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: .75rem; }
+        .av-profile-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .av-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 1.5rem; font-size: 0.9rem; margin-bottom: 0.5rem; }
         .av-detail-grid dt { font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.04em; }
         .av-detail-grid dd { margin: 0 0 0.4rem; color: #1e293b; }
@@ -526,6 +536,47 @@ color: white;
                     <label for="animalSpeciesOther">What kind of pet? *</label>
                     <input type="text" id="animalSpeciesOther" maxlength="60">
                 </div>
+                <div class="av-field">
+                    <label for="animalBreed">Breed</label>
+                    <input type="text" id="animalBreed" maxlength="80" placeholder="e.g. Aspin, Shih Tzu, Puspin">
+                </div>
+                <div class="av-field">
+                    <label for="animalColor">Color</label>
+                    <input type="text" id="animalColor" maxlength="60" placeholder="e.g. Brown and white">
+                </div>
+                <div class="av-field">
+                    <label for="animalSex">Sex</label>
+                    <select id="animalSex">
+                        <option value="Unknown">Unknown</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                    </select>
+                </div>
+                <div class="av-field">
+                    <label for="animalBirth">Birth date <span style="font-weight:400;color:var(--text-muted);">(or estimate)</span></label>
+                    <input type="date" id="animalBirth">
+                </div>
+                <div class="av-field full">
+                    <label for="animalMarkings">Markings / description</label>
+                    <input type="text" id="animalMarkings" maxlength="250" placeholder="e.g. White patch on chest, short tail, red collar">
+                </div>
+            </div>
+
+            <div class="av-section-title">Photo</div>
+            <div class="av-photo-row">
+                <div class="av-photo-box" id="animalPhotoBox">No photo</div>
+                <div>
+                    <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+                        <button type="button" class="av-btn small" id="animalPhotoBtn">Choose photo</button>
+                        <button type="button" class="av-btn small" id="animalPhotoClear" hidden>Remove</button>
+                    </div>
+                    <p class="av-sub" style="margin-top:.4rem;">JPEG, PNG or WebP. Used to identify the pet.</p>
+                    <input type="file" id="animalPhotoFile" accept="image/jpeg,image/png,image/webp" hidden>
+                </div>
+            </div>
+
+            <div class="av-section-title">Vaccination</div>
+            <div class="av-form-grid">
                 <div class="av-field full">
                     <label for="animalVaccinated">Vaccinated? *</label>
                     <select id="animalVaccinated">
@@ -533,12 +584,65 @@ color: white;
                         <option value="yes">Yes - vaccinated</option>
                     </select>
                 </div>
+                <div class="av-field full">
+                    <label for="animalVaccineName">Vaccine</label>
+                    <input type="text" id="animalVaccineName" maxlength="80" placeholder="e.g. Anti-rabies">
+                </div>
+                <div class="av-field">
+                    <label for="animalVaccDate">Date vaccinated</label>
+                    <input type="date" id="animalVaccDate">
+                </div>
+                <div class="av-field">
+                    <label for="animalNextDue">Next vaccination due</label>
+                    <input type="date" id="animalNextDue">
+                </div>
+            </div>
+
+            <div class="av-section-title">Proof of vaccination</div>
+            <div class="av-photo-row">
+                <div class="av-photo-box" id="animalProofBox">No proof</div>
+                <div>
+                    <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+                        <button type="button" class="av-btn small" id="animalProofBtn">Attach proof</button>
+                        <button type="button" class="av-btn small" id="animalProofClear" hidden>Remove</button>
+                    </div>
+                    <p class="av-sub" style="margin-top:.4rem;">A photo of the vaccination card (JPEG, PNG or WebP). This is different from the pet photo above.</p>
+                    <input type="file" id="animalProofFile" accept="image/jpeg,image/png,image/webp" hidden>
+                </div>
             </div>
 
             <p class="av-msg" id="animalMsg" role="alert"></p>
             <div class="modal-actions">
                 <button type="button" class="modal-btn modal-btn-cancel" id="animalCancelBtn">Cancel</button>
                 <button type="button" class="modal-btn" style="background:var(--brand-green);color:#fff;" id="animalSaveBtn">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pet profile (read-only view) -->
+    <div id="profileModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+        <div class="modal-card av-wide">
+            <div class="av-profile-head">
+                <div class="av-profile-photo" id="profilePhoto">No photo</div>
+                <div>
+                    <h2 class="modal-title" id="profileTitle" style="margin-bottom:.2rem;">Pet</h2>
+                    <div id="profileSub" class="av-sub"></div>
+                    <div id="profileBadge" style="margin-top:.5rem;"></div>
+                </div>
+            </div>
+            <div class="av-section-title first">Pet information</div>
+            <dl class="av-detail-grid" id="profilePet"></dl>
+            <div class="av-section-title">Vaccination</div>
+            <dl class="av-detail-grid" id="profileVacc"></dl>
+            <div id="profileProofWrap">
+                <div class="av-section-title">Proof of vaccination</div>
+                <div id="profileProof"></div>
+            </div>
+            <div class="av-section-title">Owner</div>
+            <dl class="av-detail-grid" id="profileOwner"></dl>
+            <div class="modal-actions">
+                <button type="button" class="modal-btn modal-btn-cancel" id="profileCloseBtn">Close</button>
+                <button type="button" class="modal-btn" style="background:var(--brand-green);color:#fff;" id="profileEditBtn">Edit</button>
             </div>
         </div>
     </div>
@@ -716,9 +820,57 @@ color: white;
             return a.species === "Other" ? (a.speciesOther || "Other") : a.species;
         }
 
+        // ---------- pet profile helpers ----------
+        function staffToken() { try { return JSON.parse(sessionStorage.getItem("adminAuth") || "{}")?.session?.accessToken || ""; } catch (_e) { return ""; } }
+        function photoSrc(url, bust) {
+            if (!url) return "";
+            return `${API_BASE_URL}${url}${url.includes("?") ? "&" : "?"}access_token=${encodeURIComponent(staffToken())}${bust ? "&t=" + Date.now() : ""}`;
+        }
+        function petThumb(a) {
+            return `<span class="av-pet-thumb">${a.photoUrl ? `<img src="${escapeHtml(photoSrc(a.photoUrl))}" alt="">` : ICONS.paw}</span>`;
+        }
+        function formatDate(iso) {
+            if (!iso) return "—";
+            const d = new Date(`${iso}T12:00:00`);
+            return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" });
+        }
+        function ageLabel(iso) {
+            if (!iso) return "—";
+            const b = new Date(`${iso}T12:00:00`), n = new Date();
+            if (Number.isNaN(b.getTime()) || b > n) return "—";
+            let months = (n.getFullYear() - b.getFullYear()) * 12 + (n.getMonth() - b.getMonth());
+            if (n.getDate() < b.getDate()) months -= 1;
+            if (months < 1) return "Under 1 month";
+            if (months < 24) return `${months} month${months === 1 ? "" : "s"}`;
+            return `${Math.floor(months / 12)} years`;
+        }
+        // "Next: Mar 3, 2027", turning amber within 30 days and red once overdue.
+        function dueState(a) {
+            if (!a.nextVaccinationDue) return null;
+            const today = new Date(); today.setHours(0, 0, 0, 0);
+            const due = new Date(`${a.nextVaccinationDue}T00:00:00`);
+            const days = Math.round((due - today) / 86400000);
+            return days < 0 ? "over" : days <= 30 ? "soon" : "ok";
+        }
+        // Vaccinated pets should have a photo of the vaccination card on file.
+        function proofLine(a) {
+            if (!a.vaccinated) return "";
+            return a.proofUrl
+                ? '<span class="av-sub" style="color:#166534;">&#10003; Proof attached</span>'
+                : '<span class="av-sub" style="color:#854d0e;">No proof on file</span>';
+        }
+        function dueLine(a) {
+            const st = dueState(a);
+            if (!st) return "";
+            const label = st === "over" ? "Overdue since " : "Next due ";
+            const color = st === "over" ? "#991b1b" : st === "soon" ? "#854d0e" : "";
+            return `<span class="av-sub" ${color ? `style="color:${color};font-weight:600;"` : ""}>${label}${escapeHtml(formatDate(a.nextVaccinationDue))}</span>`;
+        }
+
         const ICONS = {
             shieldCheck: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>',
             shieldOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.7 14a8.6 8.6 0 0 0 .3-2V5l-8-3-3.2 1.2"/><path d="M4.7 4.7 4 5v7c0 6 8 10 8 10a20.3 20.3 0 0 0 5.6-4.3"/><line x1="1" y1="1" x2="23" y2="23"/></svg>',
+            eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>',
             edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>',
             paw: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="11" r="1.8"/><circle cx="9.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18.5" cy="11" r="1.8"/><path d="M12 11.5c-2.6 0-5 2.7-5 5 0 1.7 1.3 2.5 2.7 2.5 1 0 1.6-.4 2.3-.4s1.3.4 2.3.4c1.4 0 2.7-.8 2.7-2.5 0-2.3-2.4-5-5-5z"/></svg>',
             archive: '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>',
@@ -794,14 +946,15 @@ color: white;
                 $("animalsBody").innerHTML = slice.map((a) => `
                     <tr>
                         <td><b>${escapeHtml(a.animalCode)}</b></td>
-                        <td>${escapeHtml(a.name)}<span class="av-sub">${escapeHtml(speciesLabel(a))}</span></td>
+                        <td><div class="av-pet-cell">${petThumb(a)}<div>${escapeHtml(a.name)}<span class="av-sub">${escapeHtml([speciesLabel(a), a.breed].filter(Boolean).join(" · "))}</span></div></div></td>
                         <td>${escapeHtml(a.ownerName)}<span class="av-sub">${escapeHtml(a.ownerContact || a.ownerAddress || "")}</span></td>
-                        <td>${statusBadge(a)}</td>
+                        <td>${statusBadge(a)}${proofLine(a)}${dueLine(a)}</td>
                         <td style="text-align:right; white-space:nowrap;">
                             <div class="av-actions-cell">
                             ${showArchived
                                 ? iconBtn("data-restore", a.id, "Restore pet record", ICONS.restore)
-                                : `${iconBtn("data-toggle", a.id, a.vaccinated ? "Mark as not vaccinated" : "Mark as vaccinated", a.vaccinated ? ICONS.shieldOff : ICONS.shieldCheck, a.vaccinated ? "" : "ok")}
+                                : `${iconBtn("data-view", a.id, "View pet profile", ICONS.eye)}
+                                   ${iconBtn("data-toggle", a.id, a.vaccinated ? "Mark as not vaccinated" : "Mark as vaccinated", a.vaccinated ? ICONS.shieldOff : ICONS.shieldCheck, a.vaccinated ? "" : "ok")}
                                    ${iconBtn("data-edit", a.id, "Edit pet details", ICONS.edit)}
                                    ${iconBtn("data-add-pet", a.id, `Add another pet for ${a.ownerName}`, ICONS.paw)}
                                    ${iconBtn("data-archive", a.id, "Archive pet record", ICONS.archive, "danger")}`}
@@ -876,9 +1029,84 @@ color: white;
             $("animalSpecies").value = animal?.species || "Dog";
             $("animalSpeciesOther").value = animal?.speciesOther || "";
             $("animalVaccinated").value = animal?.vaccinated ? "yes" : "no";
+            $("animalBreed").value = animal?.breed || "";
+            $("animalColor").value = animal?.color || "";
+            $("animalSex").value = animal?.sex || "Unknown";
+            $("animalBirth").value = animal?.birthDate || "";
+            $("animalMarkings").value = animal?.markings || "";
+            $("animalVaccineName").value = animal?.vaccineName || "";
+            $("animalVaccDate").value = animal?.lastVaccinationDate || "";
+            $("animalNextDue").value = animal?.nextVaccinationDue || "";
+            $("animalBirth").max = $("animalVaccDate").max = new Date().toISOString().slice(0, 10);
+            pendingPhoto = null; photoRemoved = false; existingPhotoUrl = animal?.photoUrl || "";
+            refreshPhotoBox();
+            pendingProof = null; proofRemoved = false; existingProofUrl = animal?.proofUrl || "";
+            refreshProofBox();
             toggleSpeciesOther();
             $("animalModal").classList.add("show");
             setTimeout(() => (ownerSrc ? $("animalName") : $("ownerSearch")).focus(), 0);
+        }
+
+        // ---- photo in the form: picked here, uploaded right after the pet record is saved ----
+        let pendingPhoto = null, photoRemoved = false, existingPhotoUrl = "";
+        function refreshPhotoBox() {
+            const box = $("animalPhotoBox"); box.textContent = "No photo";
+            const src = pendingPhoto ? pendingPhoto.dataUrl : (!photoRemoved && existingPhotoUrl ? photoSrc(existingPhotoUrl) : "");
+            if (src) { const img = document.createElement("img"); img.alt = "Pet photo"; img.src = src; box.textContent = ""; box.appendChild(img); }
+            $("animalPhotoClear").hidden = !src;
+            $("animalPhotoBtn").textContent = src ? "Change photo" : "Choose photo";
+        }
+        function toSquareJpeg(file) {   // crop to a centred square and shrink so uploads stay small
+            return new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file), img = new Image();
+                img.onload = () => {
+                    const side = Math.min(img.naturalWidth, img.naturalHeight), size = Math.min(800, side), c = document.createElement("canvas");
+                    c.width = c.height = size;
+                    c.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+                    URL.revokeObjectURL(url);
+                    c.toBlob((blob) => blob ? resolve({ blob, dataUrl: c.toDataURL("image/jpeg", 0.88) }) : reject(new Error("Could not read that image.")), "image/jpeg", 0.88);
+                };
+                img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That file is not a readable image.")); };
+                img.src = url;
+            });
+        }
+        // ---- proof of vaccination (photo of the vaccination card): picked here, uploaded right after the record is saved ----
+        let pendingProof = null, proofRemoved = false, existingProofUrl = "";
+        function refreshProofBox() {
+            const box = $("animalProofBox"); box.textContent = "No proof";
+            const src = pendingProof ? pendingProof.dataUrl : (!proofRemoved && existingProofUrl ? photoSrc(existingProofUrl) : "");
+            if (src) { const img = document.createElement("img"); img.alt = "Vaccination card photo"; img.src = src; img.style.objectFit = "contain"; box.textContent = ""; box.appendChild(img); }
+            $("animalProofClear").hidden = !src;
+            $("animalProofBtn").textContent = src ? "Change proof" : "Attach proof";
+        }
+        function toSizedJpeg(file) {   // keep the whole card visible; only shrink it so the upload stays small
+            return new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file), img = new Image();
+                img.onload = () => {
+                    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+                    c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+                    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+                    URL.revokeObjectURL(url);
+                    c.toBlob((blob) => blob ? resolve({ blob, dataUrl: c.toDataURL("image/jpeg", 0.85) }) : reject(new Error("Could not read that image.")), "image/jpeg", 0.85);
+                };
+                img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That file is not a readable image.")); };
+                img.src = url;
+            });
+        }
+        async function uploadPetProof(id, blob) {
+            const fd = new FormData(); fd.append("file", blob, "vaccination-proof.jpg");
+            const res = await fetch(`${API_BASE_URL}/staff/animals/${encodeURIComponent(id)}/proof-file`, { method: "POST", headers: authHeaders(), body: fd });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || json?.ok === false) throw new Error(json?.message || "Proof upload failed.");
+            return json;
+        }
+
+        async function uploadPetPhoto(id, blob) {
+            const fd = new FormData(); fd.append("file", blob, "pet.jpg");
+            const res = await fetch(`${API_BASE_URL}/staff/animals/${encodeURIComponent(id)}/photo`, { method: "POST", headers: authHeaders(), body: fd });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || json?.ok === false) throw new Error(json?.message || "Photo upload failed.");
+            return json;
         }
 
         function closeAnimalModal() {
@@ -915,8 +1143,17 @@ color: white;
                 name: $("animalName").value,
                 species: $("animalSpecies").value,
                 speciesOther: $("animalSpeciesOther").value,
+                breed: $("animalBreed").value,
+                color: $("animalColor").value,
+                sex: $("animalSex").value,
+                birthDate: $("animalBirth").value,
+                markings: $("animalMarkings").value,
+                vaccineName: $("animalVaccineName").value,
+                lastVaccinationDate: $("animalVaccDate").value,
+                nextVaccinationDue: $("animalNextDue").value,
                 vaccinated: $("animalVaccinated").value === "yes"
             };
+            if (body.lastVaccinationDate && body.vaccinated === false) { msg.textContent = 'You entered a vaccination date, so set "Vaccinated?" to Yes.'; return; }
             const btn = $("animalSaveBtn");
             btn.disabled = true;
             try {
@@ -924,16 +1161,72 @@ color: white;
                 const json = wasEditing
                     ? await api(`/staff/animals/${editingAnimalId}`, { method: "PATCH", body: JSON.stringify(body) })
                     : await api("/staff/animals", { method: "POST", body: JSON.stringify(body) });
+                let photoNote = "";
+                try {
+                    if (pendingPhoto) json.animal = { ...json.animal, photoUrl: (await uploadPetPhoto(json.animal.id, pendingPhoto.blob)).photoUrl };
+                    else if (photoRemoved && existingPhotoUrl) { await api(`/staff/animals/${json.animal.id}/photo`, { method: "DELETE" }); json.animal = { ...json.animal, photoUrl: "" }; }
+                } catch (photoErr) { photoNote = ` The photo could not be saved (${photoErr.message}).`; }
+                let proofNote = "";
+                try {
+                    if (pendingProof) json.animal = (await uploadPetProof(json.animal.id, pendingProof.blob)).animal;
+                    else if (proofRemoved && existingProofUrl) json.animal = (await api(`/staff/animals/${json.animal.id}/proof-file`, { method: "DELETE" })).animal;
+                } catch (proofErr) { proofNote = ` The vaccination proof could not be saved (${proofErr.message}).`; }
                 upsertAnimal(json.animal);
                 render();
                 closeAnimalModal();
-                toast(wasEditing ? "Pet record updated." : `Pet registered (${json.animal.animalCode}).`);
+                toast((wasEditing ? "Pet record updated." : `Pet registered (${json.animal.animalCode}).`) + photoNote + proofNote, Boolean(photoNote || proofNote));
             } catch (err) {
                 msg.textContent = err.message || "Unable to save.";
             } finally {
                 btn.disabled = false;
             }
         }
+
+        // ---------- pet profile view ----------
+        let profileAnimalId = null;
+        function detailRows(rows) {
+            return rows.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${v ? escapeHtml(v) : "—"}</dd></div>`).join("");
+        }
+        function openProfile(a) {
+            if (!a) return;
+            profileAnimalId = a.id;
+            $("profileTitle").textContent = a.name;
+            $("profileSub").textContent = `${a.animalCode} · ${[speciesLabel(a), a.breed].filter(Boolean).join(" · ")}`;
+            $("profileBadge").innerHTML = statusBadge(a) + dueLine(a);
+            const ph = $("profilePhoto"); ph.textContent = "No photo";
+            if (a.photoUrl) { const img = document.createElement("img"); img.alt = `${a.name}`; img.src = photoSrc(a.photoUrl); ph.textContent = ""; ph.appendChild(img); }
+            $("profilePet").innerHTML = detailRows([
+                ["Species", speciesLabel(a)], ["Breed", a.breed], ["Color", a.color], ["Sex", a.sex === "Unknown" ? "" : a.sex],
+                ["Birth date", a.birthDate ? formatDate(a.birthDate) : ""], ["Age", ageLabel(a.birthDate) === "—" ? "" : ageLabel(a.birthDate)],
+                ["Markings", a.markings]
+            ]);
+            $("profileVacc").innerHTML = detailRows([
+                ["Status", a.vaccinated ? "Vaccinated" : "Not vaccinated"], ["Vaccine", a.vaccineName],
+                ["Date vaccinated", a.lastVaccinationDate ? formatDate(a.lastVaccinationDate) : ""],
+                ["Next due", a.nextVaccinationDue ? formatDate(a.nextVaccinationDue) : ""]
+            ]);
+            const proofBox = $("profileProof");
+            proofBox.textContent = "";
+            if (a.proofUrl) {
+                const link = document.createElement("a");
+                link.href = photoSrc(a.proofUrl); link.target = "_blank"; link.rel = "noopener";
+                link.title = "Open full size";
+                const img = document.createElement("img");
+                img.src = photoSrc(a.proofUrl); img.alt = "Vaccination card photo";
+                img.style.cssText = "max-width:100%;max-height:260px;border-radius:10px;border:1px solid #e2e8f0;display:block;";
+                link.appendChild(img); proofBox.appendChild(link);
+                const note = document.createElement("div"); note.className = "av-sub"; note.textContent = "Click the photo to open it full size.";
+                proofBox.appendChild(note);
+            } else {
+                proofBox.innerHTML = `<div class="av-sub">${a.vaccinated ? "No proof of vaccination is on file for this pet." : "Not vaccinated, so no proof is needed."}</div>`;
+            }
+            $("profileOwner").innerHTML = detailRows([
+                ["Name", a.ownerName], ["Resident ID", a.ownerResidentId], ["Contact", a.ownerContact], ["Address", a.ownerAddress]
+            ]);
+            $("profileEditBtn").hidden = showArchived;
+            $("profileModal").classList.add("show");
+        }
+        function closeProfile() { $("profileModal").classList.remove("show"); profileAnimalId = null; }
 
         // ---------- quick vaccinated toggle ----------
         async function toggleVaccinated(id) {
@@ -1027,6 +1320,8 @@ color: white;
         $("nextPageBtn").addEventListener("click", () => { currentPage += 1; render(); });
 
         $("animalsBody").addEventListener("click", (e) => {
+            const view = e.target.closest("[data-view]");
+            if (view) return openProfile(animals.find((x) => x.id === view.dataset.view) || null);
             const tog = e.target.closest("[data-toggle]");
             if (tog) return toggleVaccinated(tog.dataset.toggle);
             const edit = e.target.closest("[data-edit]");
@@ -1040,6 +1335,28 @@ color: white;
         });
 
         $("animalSpecies").addEventListener("change", toggleSpeciesOther);
+        $("animalPhotoBtn").addEventListener("click", () => $("animalPhotoFile").click());
+        $("animalPhotoClear").addEventListener("click", () => { pendingPhoto = null; photoRemoved = true; refreshPhotoBox(); });
+        $("animalPhotoFile").addEventListener("change", async () => {
+            const file = $("animalPhotoFile").files[0]; $("animalPhotoFile").value = "";
+            if (!file) return;
+            if (!/^image\//.test(file.type)) { $("animalMsg").textContent = "Please choose an image (JPEG, PNG or WebP)."; return; }
+            try { pendingPhoto = await toSquareJpeg(file); photoRemoved = false; $("animalMsg").textContent = ""; refreshPhotoBox(); }
+            catch (err) { $("animalMsg").textContent = err.message; }
+        });
+        $("animalProofBtn").addEventListener("click", () => $("animalProofFile").click());
+        $("animalProofClear").addEventListener("click", () => { pendingProof = null; proofRemoved = true; refreshProofBox(); });
+        $("animalProofFile").addEventListener("change", async () => {
+            const file = $("animalProofFile").files[0]; $("animalProofFile").value = "";
+            if (!file) return;
+            if (!/^image\//.test(file.type)) { $("animalMsg").textContent = "Please choose an image (JPEG, PNG or WebP)."; return; }
+            try { pendingProof = await toSizedJpeg(file); proofRemoved = false; $("animalMsg").textContent = ""; refreshProofBox(); }
+            catch (err) { $("animalMsg").textContent = err.message; }
+        });
+        $("animalVaccDate").addEventListener("change", () => { if ($("animalVaccDate").value) $("animalVaccinated").value = "yes"; });
+        $("profileCloseBtn").addEventListener("click", closeProfile);
+        $("profileEditBtn").addEventListener("click", () => { const a = animals.find((x) => x.id === profileAnimalId); closeProfile(); if (a) openAnimalModal(a); });
+        $("profileModal").addEventListener("click", (e) => { if (e.target === $("profileModal")) closeProfile(); });
         $("animalCancelBtn").addEventListener("click", closeAnimalModal);
         $("animalSaveBtn").addEventListener("click", saveAnimal);
         $("ownerSearch").addEventListener("input", (e) => {
@@ -1079,7 +1396,8 @@ color: white;
         });
         document.addEventListener("keydown", (e) => {
             if (e.key !== "Escape") return;
-            if ($("confirmModal").classList.contains("show")) closeConfirm();
+            if ($("profileModal").classList.contains("show")) closeProfile();
+            else if ($("confirmModal").classList.contains("show")) closeConfirm();
             else if ($("animalModal").classList.contains("show")) closeAnimalModal();
         });
 

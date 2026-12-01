@@ -289,6 +289,39 @@
         }
         .modal-btn-cancel { background: #f1f5f9; color: #334155; }
         .modal-btn-confirm { background: #e11d48; color: white; }
+        .modal-btn-approve { background: #16a34a; color: white; }
+        .modal-btn-primary { background: #2563eb; color: white; }
+        .modal-btn-reject { background: #dc2626; color: white; }
+        .modal-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+        /* Appointment details popup */
+        .ap-detail-card { max-width: 580px; max-height: 90vh; overflow-y: auto; }
+        .ap-detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1rem; }
+        .ap-detail-head .modal-title { margin-bottom: 2px; }
+        .ap-detail-ref { font-size: 0.82rem; color: var(--text-muted); }
+        .ap-close { border: 0; background: #f1f5f9; color: #475569; width: 34px; height: 34px; border-radius: 10px; font-size: 1.2rem; line-height: 1; cursor: pointer; flex: 0 0 auto; }
+        .ap-close:hover { background: #e2e8f0; }
+        .ap-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem 1.25rem; margin-bottom: 1.1rem; }
+        .ap-detail-grid .full { grid-column: 1 / -1; }
+        .ap-detail-grid dt { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 2px; }
+        .ap-detail-grid dd { font-size: 0.92rem; color: var(--text-main); margin: 0; overflow-wrap: anywhere; }
+        .ap-detail-h { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin: 0 0 0.5rem; }
+        .ap-history { list-style: none; margin: 0 0 1.1rem; padding: 0; border-left: 2px solid #e2e8f0; }
+        .ap-history li { position: relative; padding: 0 0 0.7rem 1rem; font-size: 0.85rem; }
+        .ap-history li::before { content: ""; position: absolute; left: -6px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: #94a3b8; }
+        .ap-history li:last-child::before { background: var(--brand-green); }
+        .ap-history small { display: block; color: var(--text-muted); font-size: 0.76rem; }
+        .ap-history .ap-hnote { color: #475569; margin-top: 2px; }
+        .ap-reject-box { margin-bottom: 1rem; }
+        .ap-reject-box label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--text-main); margin-bottom: 0.4rem; }
+        .ap-reject-box textarea { width: 100%; border: 1px solid #fca5a5; border-radius: 10px; padding: 0.65rem 0.8rem; font: inherit; font-size: 0.9rem; resize: vertical; }
+        .ap-reject-box textarea:focus { outline: 2px solid #fecaca; }
+        .ap-detail-msg { font-size: 0.85rem; margin: 0 0 0.85rem; min-height: 1.1em; }
+        .ap-detail-msg.err { color: #b91c1c; }
+        .ap-detail-msg.ok { color: #166534; }
+        .ap-table tr[data-ap-id] { cursor: pointer; }
+        .ap-table tr[data-ap-id]:hover td { background: #f8fafc; }
+        @media (max-width: 520px) { .ap-detail-grid { grid-template-columns: 1fr; } }
 
 
         /* ===== Appointments list ===== */
@@ -369,7 +402,7 @@
                         <tr>
                             <th>Reference</th>
                             <th>Resident</th>
-                            <th>Purpose</th>
+                            <th>Purpose / Mode</th>
                             <th>Date</th>
                             <th>Time</th>
                             <th>Status</th>
@@ -531,6 +564,27 @@
         </div>
     </main>
 
+    <div id="apDetailModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="apDetailTitle">
+        <div class="modal-card ap-detail-card">
+            <div class="ap-detail-head">
+                <div>
+                    <h2 class="modal-title" id="apDetailTitle">Appointment details</h2>
+                    <div class="ap-detail-ref" id="apDetailRef"></div>
+                </div>
+                <button type="button" class="ap-close" id="apDetailClose" aria-label="Close">&times;</button>
+            </div>
+            <dl class="ap-detail-grid" id="apDetailGrid"></dl>
+            <h3 class="ap-detail-h">Status history</h3>
+            <ol class="ap-history" id="apDetailHistory"></ol>
+            <div class="ap-reject-box" id="apRejectBox" hidden>
+                <label for="apRejectReason">Reason for rejecting this appointment <span style="font-weight:400;color:var(--text-muted);">(the resident will see this)</span></label>
+                <textarea id="apRejectReason" rows="3" maxlength="500" placeholder="e.g. The Barangay Captain is not available on this date. Please book another day."></textarea>
+            </div>
+            <p class="ap-detail-msg" id="apDetailMsg" role="status"></p>
+            <div class="modal-actions" id="apDetailActions"></div>
+        </div>
+    </div>
+
     <div id="logoutModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="logoutModalTitle">
         <div class="modal-card">
             <h2 class="modal-title" id="logoutModalTitle">Confirm Logout</h2>
@@ -636,7 +690,7 @@
             if (event.target === logoutModal) closeLogoutModal();
         });
         document.addEventListener("keydown", (event) => {
-            if (event.key === "Escape") closeLogoutModal();
+            if (event.key === "Escape") { closeLogoutModal(); closeApDetail(); }
         });
         logoutConfirmBtn?.addEventListener("click", () => {
             if (window.APP_NAV?.logout) {
@@ -986,9 +1040,6 @@
             return `<span class="ap-badge ${cls}">${apEscape(status || "—")}</span>`;
         }
 
-        function apViewHref(a) {
-            return `request-processing.html?type=appointment&requestId=${encodeURIComponent(String(a.id ?? ""))}&referenceNo=${encodeURIComponent(a.referenceNo || "")}`;
-        }
 
         async function loadAppointmentList() {
             try {
@@ -999,6 +1050,8 @@
                 }
                 allAppointments = json.appointments;
                 renderAppointmentList();
+                if (apOpenId) renderApDetail();
+                openApFromQuery();
             } catch (err) {
                 const body = document.getElementById("apBody");
                 if (body) body.innerHTML = `<tr><td colspan="7" class="ap-empty" style="color:#b91c1c;">${apEscape(err.message || "Unable to load appointments.")}</td></tr>`;
@@ -1010,7 +1063,13 @@
             const upcoming = [];
             const past = [];
             list.forEach((a) => (dateKey(a.appointmentDate) >= todayISO ? upcoming : past).push(a));
-            const byDateTime = (x, y) => (dateKey(x.appointmentDate) + String(x.timeLabel || "")).localeCompare(dateKey(y.appointmentDate) + String(y.timeLabel || ""));
+            // Compare the slot's start time as minutes, so "9:00 AM" comes before "10:00 AM".
+            const startMinutes = (label) => {
+                const m = String(label || "").match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+                if (!m) return 24 * 60;
+                return ((Number(m[1]) % 12) + (m[3].toUpperCase() === "PM" ? 12 : 0)) * 60 + Number(m[2]);
+            };
+            const byDateTime = (x, y) => dateKey(x.appointmentDate).localeCompare(dateKey(y.appointmentDate)) || startMinutes(x.timeLabel) - startMinutes(y.timeLabel);
             upcoming.sort(byDateTime);
             past.sort((x, y) => byDateTime(y, x));
             return [...upcoming, ...past];
@@ -1024,7 +1083,7 @@
                 if (status !== "all" && String(a.status || "") !== status) return false;
                 if (date && dateKey(a.appointmentDate) !== date) return false;
                 if (!q) return true;
-                return [a.referenceNo, a.residentName, apPurposeLabel(a.purpose), a.notes]
+                return [a.referenceNo, a.residentName, a.category, a.purposeDetails, apPurposeLabel(a.purpose), a.notes]
                     .some((v) => String(v || "").toLowerCase().includes(q));
             }));
         }
@@ -1037,14 +1096,14 @@
             const body = document.getElementById("apBody");
             body.innerHTML = slice.length
                 ? slice.map((a) => `
-                    <tr>
+                    <tr data-ap-id="${apEscape(a.id)}" tabindex="0">
                         <td><b>${apEscape(a.referenceNo || "—")}</b></td>
                         <td>${apEscape(a.residentName || "—")}</td>
-                        <td>${apEscape(apPurposeLabel(a.purpose))}${a.notes ? `<span class="ap-sub">${apEscape(a.notes)}</span>` : ""}</td>
+                        <td>${a.category ? `<b>${apEscape(a.category)}</b>` : ""}${a.purposeDetails ? `<span class="ap-sub">${apEscape(a.purposeDetails)}</span>` : ""}<span class="ap-sub">Mode: ${apEscape(apPurposeLabel(a.purpose))}</span></td>
                         <td>${apEscape(apFormatDate(a.appointmentDate))}</td>
                         <td>${apEscape(a.timeLabel || "—")}</td>
                         <td>${apStatusBadge(a.status)}</td>
-                        <td style="text-align:right;"><a class="ap-btn small" href="${apEscape(apViewHref(a))}">View</a></td>
+                        <td style="text-align:right;"><button type="button" class="ap-btn small" data-ap-view="${apEscape(a.id)}">View</button></td>
                     </tr>`).join("")
                 : `<tr><td colspan="7" class="ap-empty">${allAppointments.length ? "No appointments match your filters." : "No appointments have been booked yet."}</td></tr>`;
             document.getElementById("apPagerInfo").textContent = list.length
@@ -1053,6 +1112,167 @@
             document.getElementById("apPrevBtn").disabled = apPage <= 1;
             document.getElementById("apNextBtn").disabled = apPage >= pages;
         }
+
+        // ------------------------------------------------------------------ appointment details popup
+        let apOpenId = null;
+        let apRejecting = false;
+        let apBusy = false;
+        let apQueryHandled = false;
+
+        const apFmtDateTime = (v) => {
+            const d = new Date(v);
+            return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString("en-PH", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+        };
+        const apFind = (id) => allAppointments.find((a) => String(a.id) === String(id));
+
+        // Approve and Reject while pending; later steps stay available so nothing is lost from the old details page.
+        function apActionsFor(status) {
+            const s = String(status || "").trim().toLowerCase();
+            if (s === "pending review") return [{ label: "Approve", status: "Approved", cls: "modal-btn-approve" }, { label: "Reject", reject: true, cls: "modal-btn-reject" }];
+            if (s === "confirmed" || s === "processing") return [{ label: "Mark ready for pickup", status: "Ready for Pickup", cls: "modal-btn-primary" }, { label: "Reject", reject: true, cls: "modal-btn-reject" }];
+            if (s === "ready for pickup") return [{ label: "Mark completed", status: "Completed", cls: "modal-btn-approve" }];
+            return [];
+        }
+
+        function apSetMsg(text, kind) {
+            const el = document.getElementById("apDetailMsg");
+            el.textContent = text || "";
+            el.className = "ap-detail-msg" + (kind ? ` ${kind}` : "");
+        }
+
+        function renderApDetail() {
+            const a = apFind(apOpenId);
+            if (!a) { closeApDetail(); return; }
+            document.getElementById("apDetailRef").textContent = `Reference ${a.referenceNo || "—"}`;
+            const field = (label, html, full) => `<div${full ? ' class="full"' : ""}><dt>${apEscape(label)}</dt><dd>${html}</dd></div>`;
+            document.getElementById("apDetailGrid").innerHTML = [
+                field("Resident", apEscape(a.residentName || "—")),
+                field("Status", apStatusBadge(a.status)),
+                field("Date", apEscape(apFormatDate(a.appointmentDate))),
+                field("Time", apEscape(a.timeLabel || "—")),
+                field("Purpose of appointment", apEscape(a.category || "—")),
+                field("Mode of appointment", apEscape(apPurposeLabel(a.purpose))),
+                field("Reason / details", a.purposeDetails ? apEscape(a.purposeDetails) : '<span style="color:var(--text-muted);">None given</span>', true),
+                field("Submitted", apEscape(apFmtDateTime(a.createdAt)))
+            ].join("");
+
+            const history = (Array.isArray(a.statusTimeline) ? a.statusTimeline : []).slice().sort((x, y) => new Date(x?.at || 0) - new Date(y?.at || 0));
+            document.getElementById("apDetailHistory").innerHTML = history.length
+                ? history.map((e) => `<li><b>${apEscape(e?.status || "—")}</b><small>${apEscape(apFmtDateTime(e?.at))}</small>${e?.note ? `<div class="ap-hnote">${apEscape(e.note)}</div>` : ""}</li>`).join("")
+                : '<li><small>No status changes recorded yet.</small></li>';
+
+            const box = document.getElementById("apRejectBox");
+            const actions = document.getElementById("apDetailActions");
+            const available = apActionsFor(a.status);
+            if (!available.some((x) => x.reject)) apRejecting = false;
+            box.hidden = !apRejecting;
+
+            const btns = [];
+            if (apRejecting) {
+                btns.push('<button type="button" class="modal-btn modal-btn-cancel" data-ap-act="back">Back</button>');
+                btns.push('<button type="button" class="modal-btn modal-btn-reject" data-ap-act="confirm-reject">Confirm rejection</button>');
+            } else {
+                btns.push('<button type="button" class="modal-btn modal-btn-cancel" data-ap-act="close">Close</button>');
+                available.forEach((x, i) => btns.push(`<button type="button" class="modal-btn ${x.cls}" data-ap-act="${x.reject ? "reject" : "status"}" data-ap-index="${i}">${apEscape(x.label)}</button>`));
+            }
+            actions.innerHTML = btns.join("");
+            actions.dataset.status = a.status || "";
+        }
+
+        function openApDetail(id) {
+            if (!apFind(id)) return;
+            apOpenId = String(id);
+            apRejecting = false;
+            document.getElementById("apRejectReason").value = "";
+            apSetMsg("");
+            renderApDetail();
+            document.getElementById("apDetailModal").classList.add("show");
+            document.getElementById("apDetailClose").focus();
+        }
+        function closeApDetail() {
+            if (apBusy) return;
+            apOpenId = null; apRejecting = false;
+            document.getElementById("apDetailModal").classList.remove("show");
+        }
+
+        // Deep link: appointment-scheduling.html?appointment=<id> opens that appointment's popup once the list has loaded.
+        function openApFromQuery() {
+            if (apQueryHandled) return;
+            apQueryHandled = true;
+            try {
+                const params = new URLSearchParams(window.location.search);
+                const id = params.get("appointment");
+                const ref = params.get("referenceNo");
+                const found = id ? apFind(id) : (ref ? allAppointments.find((a) => a.referenceNo === ref) : null);
+                if (found) openApDetail(found.id);
+            } catch (_e) { /* ignore */ }
+        }
+
+        async function apSubmitStatus(status, note) {
+            if (apBusy || !apOpenId) return;
+            apBusy = true;
+            apSetMsg("Saving…");
+            document.querySelectorAll("#apDetailActions button").forEach((b) => { b.disabled = true; });
+            try {
+                const res = await fetch(`${API_BASE_URL}/appointments/${encodeURIComponent(apOpenId)}/status`, {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json", ...staffApiHeaders() },
+                    body: JSON.stringify({ status, note })
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok || !json?.ok || !json.appointment) throw new Error(json?.message || "Unable to update the appointment.");
+                const i = allAppointments.findIndex((x) => String(x.id) === String(apOpenId));
+                if (i >= 0) allAppointments[i] = { ...allAppointments[i], ...json.appointment };
+                apRejecting = false;
+                document.getElementById("apRejectReason").value = "";
+                renderAppointmentList();
+                renderApDetail();
+                apSetMsg(status === "Rejected" ? "Appointment rejected. The resident has been notified of your reason." : "Appointment updated.", "ok");
+                if (typeof loadSlotCountsFromRecords === "function") loadSlotCountsFromRecords();
+            } catch (err) {
+                apSetMsg(err.message || "Unable to update the appointment.", "err");
+                renderApDetail();
+            } finally {
+                apBusy = false;
+                document.querySelectorAll("#apDetailActions button").forEach((b) => { b.disabled = false; });
+            }
+        }
+
+        document.getElementById("apBody").addEventListener("click", (event) => {
+            const row = event.target.closest("tr[data-ap-id]");
+            if (row) openApDetail(row.dataset.apId);
+        });
+        document.getElementById("apBody").addEventListener("keydown", (event) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            const row = event.target.closest("tr[data-ap-id]");
+            if (row && event.target === row) { event.preventDefault(); openApDetail(row.dataset.apId); }
+        });
+        document.getElementById("apDetailClose").addEventListener("click", closeApDetail);
+        document.getElementById("apDetailModal").addEventListener("click", (event) => { if (event.target.id === "apDetailModal") closeApDetail(); });
+        document.getElementById("apDetailActions").addEventListener("click", (event) => {
+            const btn = event.target.closest("button[data-ap-act]");
+            if (!btn || apBusy) return;
+            const act = btn.dataset.apAct;
+            const a = apFind(apOpenId);
+            if (!a) return;
+            if (act === "close") { closeApDetail(); return; }
+            if (act === "reject") {
+                apRejecting = true; apSetMsg(""); renderApDetail();
+                document.getElementById("apRejectReason").focus();
+                return;
+            }
+            if (act === "back") { apRejecting = false; apSetMsg(""); renderApDetail(); return; }
+            if (act === "confirm-reject") {
+                const reason = document.getElementById("apRejectReason").value.trim();
+                if (reason.length < 5) { apSetMsg("Please enter the reason for rejecting this appointment (at least 5 characters). The resident will see it.", "err"); return; }
+                apSubmitStatus("Rejected", reason);
+                return;
+            }
+            if (act === "status") {
+                const chosen = apActionsFor(a.status)[Number(btn.dataset.apIndex)];
+                if (chosen?.status) apSubmitStatus(chosen.status, "");
+            }
+        });
 
         function setSlotsView(open) {
             slotsViewOpen = open;

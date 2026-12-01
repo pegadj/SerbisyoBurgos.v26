@@ -22,6 +22,7 @@
     if (
       pathname.includes("/resident/") ||
       pathname.includes("/staff/") ||
+      pathname.includes("/admin/") ||
       pathname.includes("/system-admin/")
     ) {
       return "../maintenance.html";

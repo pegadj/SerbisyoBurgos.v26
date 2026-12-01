@@ -288,6 +288,8 @@
             transition: border-color 0.2s ease, box-shadow 0.2s ease;
             position: relative;
         }
+        .notif-card .ann-thumb { display: block; width: 100%; max-width: 420px; max-height: 200px; object-fit: cover; border-radius: 10px; margin: 0.6rem 0 0.2rem; border: 1px solid #e2e8f0; }
+        .announcement-detail-modal #announcementDetailImage { display: none; width: 100%; max-height: 340px; object-fit: cover; border-radius: 12px; margin: 0.9rem 0 0.2rem; border: 1px solid #e2e8f0; }
         .notif-card.notif-card--announcement {
             cursor: pointer;
         }
@@ -548,6 +550,7 @@
             <span id="announcementDetailCategory" class="ann-detail-category"></span>
             <h2 id="announcementDetailTitle">Announcement</h2>
             <div class="ann-detail-meta" id="announcementDetailMeta"></div>
+            <img id="announcementDetailImage" alt="">
             <div id="announcementDetailBody" class="ann-detail-body"></div>
             <div class="ann-detail-footer">
                 <button type="button" class="mark-all-btn" id="announcementDetailDoneBtn">Close</button>
@@ -569,6 +572,7 @@
     <script src="../shared/routes.js"></script>
     <script src="../shared/maintenance-check.js"></script>
     <script src="../shared/resident-auth-guard.js"></script>
+    <script src="../shared/service-rating.js"></script>
     <script src="../shared/resident-sidebar-profile.js"></script>
     <script src="../shared/resident-profile-modal.js"></script>
     <script>
@@ -773,13 +777,18 @@
             }
             if (announcementDetailMeta) {
                 const posted = formatPostedByDisplay(a.postedByRole);
-                const when = formatAnnouncementFullDate(a.createdAt);
+                const when = formatAnnouncementFullDate(a.publishAt || a.createdAt);
                 announcementDetailMeta.innerHTML =
                     '<span>Posted by <strong style="color:#334155;font-weight:600;">' +
                     escapeHtml(posted) +
                     '</strong></span><span>Date <strong style="color:#334155;font-weight:600;">' +
                     escapeHtml(when) +
                     "</strong></span>";
+            }
+            const detailImg = document.getElementById("announcementDetailImage");
+            if (detailImg) {
+                if (a.imageUrl) { detailImg.src = `${API_BASE_URL}${a.imageUrl}`; detailImg.style.display = "block"; }
+                else { detailImg.removeAttribute("src"); detailImg.style.display = "none"; }
             }
             if (announcementDetailBody) {
                 const body = String(a.body || "").trim();
@@ -917,9 +926,11 @@
                     const unread = id !== null && !readIds.has(id);
                     const rawBody = String(a.body || "");
                     const preview = rawBody.length > 420 ? `${escapeHtml(rawBody.slice(0, 420))}…` : escapeHtml(rawBody);
-                    const sortMs = new Date(a.createdAt || 0).getTime();
-                    const iso = a.createdAt;
+                    // A scheduled post counts as posted at its publish time, not when staff created it.
+                    const sortMs = new Date(a.publishAt || a.createdAt || 0).getTime();
+                    const iso = a.publishAt || a.createdAt;
                     const titlePlain = String(a.title || "Announcement").trim() || "Announcement";
+                    const imgHtml = a.imageUrl ? `<img class="ann-thumb" src="${escapeAttr(API_BASE_URL + a.imageUrl)}" alt="" loading="lazy">` : "";
                     return {
                         feedKey: `announcement:${id ?? "x"}:${sortMs}`,
                         sortMs,
@@ -932,6 +943,7 @@
                         announcementTitlePlain: titlePlain,
                         bodyHtml: `
                             <p><span style="font-size:0.75rem;font-weight:700;color:#64748b;">${escapeHtml(a.category || "Community")}</span></p>
+                            ${imgHtml}
                             <p>${preview}</p>`,
                         timeLabel: formatRelativeTime(iso),
                         announcementId: id

@@ -19,7 +19,7 @@ const {
 } = require("./config/auth");
 const { User } = require("./models/User");
 const { isSmsConfigured, normalizePhNumber, sendSmsBatch } = require("./config/sms");
-const { CATEGORY, storeFile, deleteFile, streamFile } = require("./config/upload");
+const { CATEGORY, uploadMiddleware, storeFile, deleteFile, streamFile } = require("./config/upload");
 const { ServiceCatalog } = require("./models/ServiceCatalog");
 const CommunityAnnouncement = require("./models/CommunityAnnouncement");
 const AnnouncementDraft = require("./models/AnnouncementDraft");
@@ -31,6 +31,7 @@ const {
   NOT_COVERED_REPLY
 } = require("./services/chatbot");
 const AppointmentPurposeCatalog = require("./models/AppointmentPurposeCatalog");
+const { ReasonOption } = require("./db/models");
 const PortalAuditEvent = require("./models/PortalAuditEvent");
 const SmsLog = require("./models/SmsLog");
 const { AuthAuditEvent } = require("./models/AuthAuditEvent");
@@ -41,7 +42,7 @@ const { Appointment, APPOINTMENT_STATUSES } = require("./models/Appointment");
 const { ServiceRequest, SERVICE_REQUEST_STATUSES } = require("./models/ServiceRequest");
 const { SystemSettings, SINGLETON_ID } = require("./models/SystemSettings");
 const { AnimalRecord, ANIMAL_SPECIES } = require("./models/AnimalRecord");
-const { Survey, SurveyResponse } = require("./db/models");
+const { Survey, SurveyResponse, ServiceRating } = require("./db/models");
 
 let intentionalShutdown = false;
 
@@ -264,6 +265,14 @@ const residentChangePasswordLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { ok: false, message: "Too many password change attempts. Please try again later." }
+});
+
+const residentSurveyProofLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { ok: false, message: "Too many uploads. Please try again later." }
 });
 
 const residentSurveyLimiter = rateLimit({
@@ -538,7 +547,7 @@ async function resolveProfileFromToken(req) {
     return { error: { status: 403, message: "Profile record not found." } };
   }
 
-  if (userDoc.role === "resident" || userDoc.role === "staff") {
+  if (userDoc.role === "resident" || userDoc.role === "staff" || userDoc.role === "admin") {
     const blockMsg = residentPortalAccountBlockMessage(userDoc.accountStatus);
     if (blockMsg) {
       return { error: { status: 403, message: blockMsg } };
@@ -729,7 +738,7 @@ async function validateSseAccess(req) {
   if (userDoc.role !== "resident" && !STAFF_PORTAL_ROLES.has(userDoc.role)) {
     return { ok: false, status: 403, message: "Access denied." };
   }
-  if (userDoc.role === "resident" || userDoc.role === "staff") {
+  if (userDoc.role === "resident" || userDoc.role === "staff" || userDoc.role === "admin") {
     const blockMsg = residentPortalAccountBlockMessage(userDoc.accountStatus);
     if (blockMsg) {
       return { ok: false, status: 403, message: blockMsg };
@@ -1125,6 +1134,20 @@ async function requireStaffPortalUser(req, res) {
   return { profile };
 }
 
+/** System administrator or Barangay Administrator (the audit trail and the SMS log are open to both). */
+async function requireSystemOrBarangayAdmin(req, res, deniedMessage) {
+  const { profile, error } = await resolveProfileFromToken(req);
+  if (error) {
+    res.status(error.status).json({ ok: false, message: error.message });
+    return null;
+  }
+  if (profile.role !== "system-admin" && profile.role !== "admin") {
+    res.status(403).json({ ok: false, message: deniedMessage });
+    return null;
+  }
+  return { profile };
+}
+
 async function requireSystemAdminUser(req, res) {
   const auth = await requireStaffPortalUser(req, res);
   if (!auth) return null;
@@ -1147,8 +1170,17 @@ function normalizeAnnouncementRow(row) {
     isActive: row.isActive,
     archivedAt: row.archivedAt ?? null,
     createdAt: row.createdAt,
-    postedByRole: row.postedByRole ?? null
+    postedByRole: row.postedByRole ?? null,
+    imageUrl: row.imageFileId ? `/announcement-images/${row.imageFileId}` : "",
+    publishAt: row.publishAt || null,
+    isScheduled: Boolean(row.publishAt && new Date(row.publishAt).getTime() > Date.now()),
+    scheduledSms: Boolean(row.scheduledSms)
   };
+}
+
+/** Only posts whose publish time has come (or that were never scheduled) are visible to residents and the public. */
+function publishedAnnouncementFilter(extra = {}) {
+  return { ...extra, isActive: true, archivedAt: null, $or: [{ publishAt: null }, { publishAt: { $lte: new Date() } }] };
 }
 
 function normalizeServiceCatalogRow(row) {
@@ -1157,6 +1189,7 @@ function normalizeServiceCatalogRow(row) {
     name: row.serviceName,
     requiredDocuments: row.requiredDocuments,
     processingTime: row.processingTime,
+    validity: row.validity || "",
     status: row.status,
     hasTemplate: Boolean(row.templateHtml),
     templateFileName: row.templateFileName || "",
@@ -1662,6 +1695,14 @@ app.get("/public/system-status", async (_req, res) => {
 });
 
 // Public barangay details (contact info, office hours, address, signatory) for the landing/contact pages and documents.
+/** Public information about the barangay for the landing page (history, officials, programs...). Source: src/config/barangayProfile.js */
+app.get("/public/barangay-profile", (_req, res) => {
+  // eslint-disable-next-line no-unused-vars
+  const { sources, ...profile } = require("./config/barangayProfile");
+  res.set("Cache-Control", "public, max-age=300");
+  return res.json({ ok: true, profile });
+});
+
 app.get("/public/site-info", async (_req, res) => {
   const siteInfo = await getSiteInfoFromDb();
   res.set("Cache-Control", "public, max-age=60");
@@ -1695,7 +1736,7 @@ app.post("/auth/admin/login", authResidentLoginLimiter, loginFailureLimiter, asy
   }
   await clearFailedLogins(userDoc);
 
-  const allowedAdminRoles = new Set(["staff", "system-admin"]);
+  const allowedAdminRoles = new Set(["staff", "admin", "system-admin"]);
   if (!allowedAdminRoles.has(userDoc.role)) {
     return res.status(403).json({
       ok: false,
@@ -1789,6 +1830,7 @@ app.get("/auth/admin/authorize/:requiredRole", async (req, res) => {
   const role = String(req.params.requiredRole || "").trim();
   const roleMap = {
     staff: ["staff"],
+    admin: ["admin"],
     "system-admin": ["system-admin"]
   };
 
@@ -1978,6 +2020,37 @@ function documentTemplateForServiceType(serviceType) {
   return null;
 }
 
+/**
+ * Resident-side archive: a FINISHED request/appointment (Completed, Rejected, Cancelled) disappears from the
+ * resident's lists this many days after it was finished. Nothing is changed in the database; the barangay's
+ * records stay until the retention script (scripts/retention.js) anonymizes them after 24 months.
+ * Set RESIDENT_ARCHIVE_DAYS to change it (0 turns the hiding off).
+ */
+const RESIDENT_ARCHIVE_DAYS = (() => {
+  const n = Number(process.env.RESIDENT_ARCHIVE_DAYS);
+  return Number.isInteger(n) && n >= 0 ? n : 30;
+})();
+const RESIDENT_FINAL_STATUSES = new Set(["Completed", "Rejected", "Cancelled"]);
+
+/** When the record reached its final status: last matching status_timeline entry, else the nearest known date. */
+function finishedAtMs(row) {
+  const timeline = parseStatusTimeline(row.statusTimeline);
+  for (let i = timeline.length - 1; i >= 0; i -= 1) {
+    if (timeline[i].status === row.status) {
+      const t = new Date(timeline[i].at).getTime();
+      if (Number.isFinite(t)) return t;
+    }
+  }
+  const fallback = new Date(row.updatedAt || row.createdAt || row.appointmentDate || 0).getTime();
+  return Number.isFinite(fallback) ? fallback : 0;
+}
+
+function isArchivedForResident(row, now = Date.now()) {
+  if (!RESIDENT_ARCHIVE_DAYS || !RESIDENT_FINAL_STATUSES.has(row.status)) return false;
+  const finished = finishedAtMs(row);
+  return finished > 0 && now - finished > RESIDENT_ARCHIVE_DAYS * 24 * 60 * 60 * 1000;
+}
+
 function normalizeRequestRow(row) {
   return {
     documentTemplate: documentTemplateForServiceType(row.serviceType),
@@ -2002,6 +2075,8 @@ function normalizeAppointmentRow(row) {
     referenceNo: row.referenceNo,
     residentUserId: row.residentUserId ? String(row.residentUserId) : null,
     purpose: row.purpose,
+    category: row.category || "",
+    purposeDetails: row.purposeDetails || "",
     notes: row.notes ?? null,
     appointmentDate: row.appointmentDate,
     slotId: row.slotId ? String(row.slotId) : null,
@@ -2491,7 +2566,7 @@ app.post("/auth/login", authResidentLoginLimiter, loginFailureLimiter, async (re
 
   const role = userDoc.role;
   const isResident = role === "resident";
-  const isAdminPortalRole = role === "staff" || role === "system-admin";
+  const isAdminPortalRole = role === "staff" || role === "admin" || role === "system-admin";
 
   if (!isResident && !isAdminPortalRole) {
     return res.status(403).json({ ok: false, message: "This account is not allowed to sign in." });
@@ -2887,7 +2962,7 @@ app.get("/files/:id", (req, res, next) => {
     try {
       owner = await User.findOne({
         _id: auth.residentUserId,
-        $or: [{ avatarFileId: id }, { identityVerificationFileId: id }]
+        $or: [{ avatarFileId: id }, { identityVerificationFileId: id }, { residentPhotoFileId: id }]
       })
         .select("_id")
         .lean();
@@ -3083,19 +3158,29 @@ app.get("/resident/history", async (req, res) => {
     });
   }
 
-  const requests = requestsData.map(normalizeRequestRow);
-  const appointments = appointmentsData.map(normalizeAppointmentRow);
+  // Finished more than RESIDENT_ARCHIVE_DAYS ago = archived: not shown to the resident.
+  const requests = requestsData.filter((r) => !isArchivedForResident(r)).map(normalizeRequestRow);
+  const appointments = appointmentsData.filter((a) => !isArchivedForResident(a)).map(normalizeAppointmentRow);
+
+  // The resident's own ratings, so completed items show "Rate this service" or the stars already given.
+  const ratingByKey = new Map();
+  try {
+    const mine = await ServiceRating.find({ residentUserId }).lean();
+    for (const r of mine) ratingByKey.set(`${r.kind}:${r.relatedId}`, { stars: r.rating, comment: r.comment || "", createdAt: r.createdAt });
+  } catch (_error) { /* ratings are optional: the history still loads without them */ }
 
   const items = [
     ...requests.map((request) => ({
       kind: "request",
       sortAt: request.createdAt || null,
-      request
+      request,
+      rating: ratingByKey.get(`request:${request.id}`) || null
     })),
     ...appointments.map((appointment) => ({
       kind: "appointment",
       sortAt: appointment.createdAt || null,
-      appointment
+      appointment,
+      rating: ratingByKey.get(`appointment:${appointment.id}`) || null
     }))
   ].sort((a, b) => {
     const left = new Date(a.sortAt || 0).getTime();
@@ -3105,8 +3190,456 @@ app.get("/resident/history", async (req, res) => {
 
   return res.json({
     ok: true,
+    archiveDays: RESIDENT_ARCHIVE_DAYS,
     items
   });
+});
+
+/**
+ * A resident rates a service once it is Completed (1 to 5 stars + optional feedback).
+ * Body: { kind: "request" | "appointment", relatedId, rating, comment }
+ */
+app.post("/resident/ratings", residentSurveyLimiter, async (req, res) => {
+  const auth = await requireResidentPortalUser(req, res);
+  if (!auth) return;
+  const kind = String(req.body?.kind || "");
+  const relatedId = String(req.body?.relatedId || "");
+  const rating = Number(req.body?.rating);
+  if (kind !== "request" && kind !== "appointment") return res.status(400).json({ ok: false, message: "Unknown service type." });
+  if (!isValidId(relatedId)) return res.status(400).json({ ok: false, message: "Invalid service." });
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return res.status(400).json({ ok: false, message: "Please choose a rating from 1 to 5 stars." });
+  }
+  const comment = sanitizePlainTextField(req.body?.comment, 500);
+  try {
+    // Only the resident's own, completed service can be rated.
+    const row = kind === "request"
+      ? await ServiceRequest.findOne({ _id: relatedId, residentUserId: auth.residentUserId }).lean()
+      : await Appointment.findOne({ _id: relatedId, residentUserId: auth.residentUserId }).lean();
+    if (!row) return res.status(404).json({ ok: false, message: "Service not found." });
+    if (row.status !== "Completed") {
+      return res.status(400).json({ ok: false, message: "You can rate a service once it has been completed." });
+    }
+    if (await ServiceRating.exists({ kind, relatedId })) {
+      return res.status(409).json({ ok: false, message: "You have already rated this service." });
+    }
+    const serviceLabel = kind === "request"
+      ? String(row.title || row.serviceType || "Service request").trim()
+      : String(row.category || row.purpose || "Appointment").trim();
+    const created = await ServiceRating.create({
+      kind, relatedId, referenceNo: row.referenceNo || "", serviceLabel,
+      residentUserId: auth.residentUserId, rating, comment
+    });
+    return res.status(201).json({ ok: true, rating: { stars: rating, comment, createdAt: created.createdAt } });
+  } catch (error) {
+    if (String(error?.code) === "23505") return res.status(409).json({ ok: false, message: "You have already rated this service." });
+    return res.status(500).json({ ok: false, message: "Unable to save your rating.", detail: error.message });
+  }
+});
+
+/**
+ * Services the resident can rate right now: Completed in the last 14 days and not rated yet.
+ * The resident pages poll this, which is how the rating pop-up appears once staff mark a transaction Completed.
+ */
+const RATING_PROMPT_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+app.get("/resident/ratings/pending", async (req, res) => {
+  const auth = await requireResidentPortalUser(req, res);
+  if (!auth) return;
+  const residentUserId = auth.residentUserId;
+  try {
+    const [requests, appointments, mine] = await Promise.all([
+      ServiceRequest.find({ residentUserId, status: "Completed" }).lean(),
+      Appointment.find({ residentUserId, status: "Completed" }).lean(),
+      ServiceRating.find({ residentUserId }).lean()
+    ]);
+    const rated = new Set(mine.map((r) => `${r.kind}:${r.relatedId}`));
+    const cutoff = Date.now() - RATING_PROMPT_WINDOW_MS;
+    const completedAtMs = (row) => {
+      const timeline = parseStatusTimeline(row.statusTimeline);
+      for (let i = timeline.length - 1; i >= 0; i -= 1) {
+        if (String(timeline[i].status) === "Completed") {
+          const t = new Date(timeline[i].at).getTime();
+          if (Number.isFinite(t)) return t;
+        }
+      }
+      const fallback = new Date(row.createdAt || 0).getTime();
+      return Number.isFinite(fallback) ? fallback : 0;
+    };
+    const items = [
+      ...requests.map((row) => ({ kind: "request", relatedId: String(row._id), label: String(row.title || row.serviceType || "Service request").trim(), at: completedAtMs(row) })),
+      ...appointments.map((row) => ({ kind: "appointment", relatedId: String(row._id), label: String(row.category || row.purpose || "Appointment").trim(), at: completedAtMs(row) }))
+    ]
+      .filter((x) => !rated.has(`${x.kind}:${x.relatedId}`) && x.at >= cutoff)
+      .sort((a, b) => b.at - a.at)
+      .slice(0, 10)
+      .map((x) => ({ kind: x.kind, relatedId: x.relatedId, label: x.label, completedAt: new Date(x.at).toISOString() }));
+    return res.json({ ok: true, items });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "Unable to check for services to rate.", detail: error.message });
+  }
+});
+
+/**
+ * Barangay Administrator (admin portal): the whole-system report used by the Reports & Analytics page and its PDF/CSV downloads.
+ * GET /admin/reports/overview?from=YYYY-MM-DD&to=YYYY-MM-DD   (both inclusive, Philippine time; default: last 30 days)
+ * Only aggregate counts are returned, never names or contact details.
+ */
+app.get("/admin/reports/overview", async (req, res) => {
+  const auth = await requireAdminPortalUser(req, res);
+  if (!auth) return;
+
+  const isoDay = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "");
+  const phToday = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  let to = isoDay(req.query?.to) || phToday;
+  let from = isoDay(req.query?.from) || new Date(new Date(`${to}T00:00:00Z`).getTime() - 29 * 86400000).toISOString().slice(0, 10);
+  if (from > to) [from, to] = [to, from];
+  const spanDays = Math.round((new Date(`${to}T00:00:00Z`) - new Date(`${from}T00:00:00Z`)) / 86400000) + 1;
+  if (spanDays > 1830) return res.status(400).json({ ok: false, message: "Please choose a period of 5 years or less." });
+  const bucket = spanDays <= 62 ? "day" : "month";   // trend resolution
+  const P = [from, to];
+  // created_at as a Philippine calendar day, limited to the chosen period
+  const inPeriod = (col) => `((${col} AT TIME ZONE 'Asia/Manila')::date BETWEEN $1::date AND $2::date)`;
+  const bucketExpr = (col) => (bucket === "day"
+    ? `to_char((${col} AT TIME ZONE 'Asia/Manila')::date, 'YYYY-MM-DD')`
+    : `to_char((${col} AT TIME ZONE 'Asia/Manila')::date, 'YYYY-MM')`);
+  const rowsOf = async (sql, params = P) => (await pool.query(sql, params)).rows;
+  const pairs = (rows) => rows.map((r) => ({ label: r.label || "Not specified", count: Number(r.n) }));
+
+  try {
+    const completedAt = `(SELECT min((e->>'at')::timestamptz) FROM jsonb_array_elements(r.status_timeline) e WHERE e->>'status' = 'Completed')`;
+    const [
+      reqStatus, reqService, reqTrendCreated, reqTrendDone, reqSpeed,
+      aptStatus, aptCategory, aptMode,
+      resTotal, resNew, resSex, resAge, resPurok, resTrend,
+      petSpecies, petStatus,
+      annCount, smsRows,
+      rateDist, rateService
+    ] = await Promise.all([
+      rowsOf(`SELECT r.status AS label, count(*)::int AS n FROM service_requests r WHERE ${inPeriod("r.created_at")} GROUP BY r.status ORDER BY n DESC`),
+      rowsOf(`SELECT r.service_type AS label, count(*)::int AS n FROM service_requests r WHERE ${inPeriod("r.created_at")} GROUP BY r.service_type ORDER BY n DESC LIMIT 8`),
+      rowsOf(`SELECT ${bucketExpr("r.created_at")} AS k, count(*)::int AS n FROM service_requests r WHERE ${inPeriod("r.created_at")} GROUP BY k ORDER BY k`),
+      rowsOf(`SELECT ${bucketExpr("r.created_at")} AS k, count(*)::int AS n FROM service_requests r WHERE r.status = 'Completed' AND ${inPeriod("r.created_at")} GROUP BY k ORDER BY k`),
+      rowsOf(`SELECT round(avg(extract(epoch FROM (${completedAt} - r.created_at)) / 86400.0)::numeric, 1)::float AS days
+                FROM service_requests r WHERE r.status = 'Completed' AND ${inPeriod("r.created_at")} AND ${completedAt} IS NOT NULL`),
+      rowsOf(`SELECT a.status AS label, count(*)::int AS n FROM appointments a WHERE ${inPeriod("a.created_at")} GROUP BY a.status ORDER BY n DESC`),
+      rowsOf(`SELECT COALESCE(NULLIF(a.category, ''), 'No purpose recorded') AS label, count(*)::int AS n FROM appointments a WHERE ${inPeriod("a.created_at")} GROUP BY 1 ORDER BY n DESC LIMIT 8`),
+      rowsOf(`SELECT a.purpose AS label, count(*)::int AS n FROM appointments a WHERE ${inPeriod("a.created_at")} GROUP BY a.purpose ORDER BY n DESC LIMIT 8`),
+      rowsOf(`SELECT count(*)::int AS n FROM users WHERE role = 'resident' AND account_status NOT IN ('pending','rejected')`, []),
+      rowsOf(`SELECT count(*)::int AS n FROM users u WHERE u.role = 'resident' AND u.account_status NOT IN ('pending','rejected') AND ${inPeriod("u.created_at")}`),
+      rowsOf(`SELECT NULLIF(p.sex, '') AS label, count(*)::int AS n FROM users u JOIN resident_profiles p ON p.user_id = u.id
+               WHERE u.role = 'resident' AND u.account_status NOT IN ('pending','rejected') GROUP BY 1 ORDER BY n DESC`, []),
+      rowsOf(`SELECT CASE WHEN p.birth_date IS NULL THEN NULL
+                          WHEN age(p.birth_date) < interval '18 years' THEN '0-17'
+                          WHEN age(p.birth_date) < interval '30 years' THEN '18-29'
+                          WHEN age(p.birth_date) < interval '45 years' THEN '30-44'
+                          WHEN age(p.birth_date) < interval '60 years' THEN '45-59'
+                          ELSE '60 and above' END AS label, count(*)::int AS n
+                FROM users u JOIN resident_profiles p ON p.user_id = u.id
+               WHERE u.role = 'resident' AND u.account_status NOT IN ('pending','rejected') GROUP BY 1`, []),
+      rowsOf(`SELECT NULLIF(btrim(p.purok), '') AS label, count(*)::int AS n FROM users u JOIN resident_profiles p ON p.user_id = u.id
+               WHERE u.role = 'resident' AND u.account_status NOT IN ('pending','rejected') GROUP BY 1 ORDER BY n DESC LIMIT 10`, []),
+      rowsOf(`SELECT ${bucketExpr("u.created_at")} AS k, count(*)::int AS n FROM users u
+               WHERE u.role = 'resident' AND u.account_status NOT IN ('pending','rejected') AND ${inPeriod("u.created_at")} GROUP BY k ORDER BY k`),
+      rowsOf(`SELECT CASE WHEN species = 'Other' AND species_other <> '' THEN species_other ELSE species END AS label, count(*)::int AS n
+                FROM animal_records WHERE archived_at IS NULL GROUP BY 1 ORDER BY n DESC`, []),
+      rowsOf(`SELECT CASE WHEN vaccinated THEN 'Vaccinated' WHEN proof_status = 'pending' THEN 'Pending approval' ELSE 'Not vaccinated' END AS label, count(*)::int AS n
+                FROM animal_records WHERE archived_at IS NULL GROUP BY 1 ORDER BY n DESC`, []),
+      rowsOf(`SELECT count(*)::int AS n FROM community_announcements c WHERE c.archived_at IS NULL AND ${inPeriod("COALESCE(c.publish_at, c.created_at)")}`),
+      rowsOf(`SELECT s.status AS label, count(*)::int AS n FROM sms_log s WHERE ${inPeriod("s.created_at")} GROUP BY s.status`),
+      rowsOf(`SELECT r.rating AS label, count(*)::int AS n FROM service_ratings r WHERE ${inPeriod("r.created_at")} GROUP BY r.rating`),
+      rowsOf(`SELECT r.service_label AS label, count(*)::int AS n, round(avg(r.rating)::numeric, 2)::float AS avg
+                FROM service_ratings r WHERE ${inPeriod("r.created_at")} GROUP BY r.service_label ORDER BY n DESC LIMIT 8`)
+    ]);
+
+    // trends: fill the empty days/months so the line chart has no gaps
+    const keys = [];
+    if (bucket === "day") {
+      for (let d = new Date(`${from}T00:00:00Z`); d <= new Date(`${to}T00:00:00Z`); d = new Date(d.getTime() + 86400000)) keys.push(d.toISOString().slice(0, 10));
+    } else {
+      const seen = new Set();
+      for (let d = new Date(`${from}T00:00:00Z`); d <= new Date(`${to}T00:00:00Z`); d = new Date(d.getTime() + 86400000)) {
+        const k = d.toISOString().slice(0, 7);
+        if (!seen.has(k)) { seen.add(k); keys.push(k); }
+      }
+    }
+    const series = (rows) => { const m = new Map(rows.map((r) => [r.k, Number(r.n)])); return keys.map((k) => m.get(k) || 0); };
+
+    const sum = (rows) => rows.reduce((a, r) => a + Number(r.n), 0);
+    const countOf = (rows, label) => Number((rows.find((r) => r.label === label) || {}).n || 0);
+    const ageOrder = ["0-17", "18-29", "30-44", "45-59", "60 and above"];
+    const ageRows = pairs(resAge).filter((x) => x.label !== "Not specified");
+    ageRows.sort((a, b) => ageOrder.indexOf(a.label) - ageOrder.indexOf(b.label));
+    const rDist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    let rTotal = 0, rSum = 0;
+    for (const r of rateDist) { rDist[r.label] = Number(r.n); rTotal += Number(r.n); rSum += Number(r.label) * Number(r.n); }
+    const petTotal = sum(petStatus);
+
+    return res.json({
+      ok: true,
+      generatedAt: new Date().toISOString(),
+      generatedBy: auth.profile.full_name || auth.profile.email || "System Administrator",
+      period: { from, to, days: spanDays, bucket },
+      kpis: {
+        requests: {
+          total: sum(reqStatus),
+          completed: countOf(reqStatus, "Completed"),
+          open: reqStatus.filter((r) => !["Completed", "Rejected", "Cancelled"].includes(r.label)).reduce((a, r) => a + Number(r.n), 0),
+          rejectedOrCancelled: countOf(reqStatus, "Rejected") + countOf(reqStatus, "Cancelled"),
+          avgDaysToComplete: reqSpeed[0]?.days ?? null
+        },
+        appointments: {
+          total: sum(aptStatus),
+          completed: countOf(aptStatus, "Completed"),
+          cancelledOrRejected: countOf(aptStatus, "Cancelled") + countOf(aptStatus, "Rejected")
+        },
+        residents: { total: Number(resTotal[0]?.n || 0), newInPeriod: Number(resNew[0]?.n || 0) },
+        pets: { total: petTotal, vaccinated: countOf(petStatus, "Vaccinated"), pendingApproval: countOf(petStatus, "Pending approval") },
+        announcements: { postedInPeriod: Number(annCount[0]?.n || 0) },
+        sms: { sent: countOf(smsRows, "sent"), failed: countOf(smsRows, "failed") },
+        ratings: { count: rTotal, average: rTotal ? Math.round((rSum / rTotal) * 100) / 100 : null }
+      },
+      requests: {
+        byStatus: pairs(reqStatus),
+        byService: pairs(reqService),
+        trend: { keys, created: series(reqTrendCreated), completed: series(reqTrendDone) }
+      },
+      appointments: { byStatus: pairs(aptStatus), byPurpose: pairs(aptCategory), byMode: pairs(aptMode) },
+      residents: {
+        bySex: pairs(resSex), byAge: ageRows, byPurok: pairs(resPurok).filter((x) => x.label !== "Not specified"),
+        registrations: { keys, counts: series(resTrend) }
+      },
+      pets: { bySpecies: pairs(petSpecies), byVaccination: pairs(petStatus) },
+      ratings: { distribution: rDist, byService: rateService.map((r) => ({ label: r.label || "Service", count: Number(r.n), average: Number(r.avg) })) }
+    });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "Unable to build the report.", detail: error.message });
+  }
+});
+
+/**
+ * Barangay Administrator: record-level data reports that can be exported (CSV / Excel) and printed.
+ *   GET  /admin/data-reports/:type?from=&to=&status=      type = residents | animals | requests | appointments | feedback
+ *   POST /admin/data-reports/log                          { type, action: "export" | "print", rows }  (audit trail)
+ * The date range filters the date each record was created (residents: registered). At most DATA_REPORT_MAX_ROWS rows.
+ */
+const DATA_REPORT_MAX_ROWS = 5000;
+const ANIMAL_VACC_SQL = `(CASE WHEN a.vaccinated THEN 'Vaccinated' WHEN a.proof_status = 'pending' THEN 'Pending approval' ELSE 'Not vaccinated' END)`;
+const DATA_REPORTS = {
+  residents: {
+    title: "Resident profiling records",
+    dateCol: "u.created_at",
+    statusExpr: "u.account_status",
+    columns: [
+      ["residentId", "Resident ID"], ["fullName", "Full name"], ["sex", "Sex"], ["birthDate", "Birth date"], ["age", "Age"],
+      ["civilStatus", "Civil status"], ["purok", "Purok"], ["address", "Address"], ["contactNumber", "Contact number"],
+      ["householdNo", "Household no."], ["householdHead", "Household head"], ["voterStatus", "Voter status"],
+      ["occupation", "Occupation"], ["inhabitantType", "Inhabitant type"], ["accountStatus", "Account status"], ["registeredOn", "Registered on"]
+    ],
+    sql: (where) => `
+      SELECT COALESCE(u.resident_id, '') AS "residentId", COALESCE(u.full_name, '') AS "fullName", COALESCE(p.sex, '') AS "sex",
+             COALESCE(to_char(p.birth_date, 'YYYY-MM-DD'), '') AS "birthDate",
+             CASE WHEN p.birth_date IS NULL THEN '' ELSE date_part('year', age(p.birth_date))::int::text END AS "age",
+             COALESCE(p.civil_status, '') AS "civilStatus", COALESCE(p.purok, '') AS "purok", COALESCE(p.address, '') AS "address",
+             COALESCE(u.contact_number, '') AS "contactNumber", COALESCE(p.household_no, '') AS "householdNo",
+             CASE WHEN p.is_household_head THEN 'Yes' ELSE '' END AS "householdHead", COALESCE(p.voter_status, '') AS "voterStatus",
+             COALESCE(p.occupation, '') AS "occupation", COALESCE(p.inhabitant_type, '') AS "inhabitantType",
+             u.account_status AS "accountStatus", to_char((u.created_at AT TIME ZONE 'Asia/Manila')::date, 'YYYY-MM-DD') AS "registeredOn"
+        FROM users u LEFT JOIN resident_profiles p ON p.user_id = u.id
+       WHERE u.role = 'resident' AND u.account_status NOT IN ('pending', 'rejected') ${where}
+       ORDER BY NULLIF(btrim(p.purok), '') NULLS LAST, u.full_name`
+  },
+  animals: {
+    title: "Pet and animal records",
+    dateCol: "a.created_at",
+    statusExpr: ANIMAL_VACC_SQL,
+    columns: [
+      ["animalCode", "Pet code"], ["name", "Pet name"], ["species", "Species"], ["breed", "Breed"], ["color", "Color"], ["sex", "Sex"],
+      ["birthDate", "Birth date"], ["ownerName", "Owner"], ["ownerResidentId", "Owner resident ID"], ["ownerContact", "Owner contact"],
+      ["ownerAddress", "Owner address"], ["vaccination", "Vaccination"], ["vaccineName", "Vaccine"], ["lastVaccinationDate", "Date vaccinated"],
+      ["nextVaccinationDue", "Next due"], ["registeredOn", "Registered on"]
+    ],
+    sql: (where) => `
+      SELECT a.animal_code AS "animalCode", a.name AS "name",
+             CASE WHEN a.species = 'Other' AND a.species_other <> '' THEN a.species_other ELSE a.species END AS "species",
+             COALESCE(a.breed, '') AS "breed", COALESCE(a.color, '') AS "color", COALESCE(a.sex, '') AS "sex",
+             COALESCE(to_char(a.birth_date, 'YYYY-MM-DD'), '') AS "birthDate", COALESCE(a.owner_name, '') AS "ownerName",
+             COALESCE(a.owner_resident_id, '') AS "ownerResidentId", COALESCE(a.owner_contact, '') AS "ownerContact", COALESCE(a.owner_address, '') AS "ownerAddress",
+             ${ANIMAL_VACC_SQL} AS "vaccination", COALESCE(a.vaccine_name, '') AS "vaccineName",
+             COALESCE(to_char(a.last_vaccination_date, 'YYYY-MM-DD'), '') AS "lastVaccinationDate",
+             COALESCE(to_char(a.next_vaccination_due, 'YYYY-MM-DD'), '') AS "nextVaccinationDue",
+             to_char((a.created_at AT TIME ZONE 'Asia/Manila')::date, 'YYYY-MM-DD') AS "registeredOn"
+        FROM animal_records a
+       WHERE a.archived_at IS NULL ${where}
+       ORDER BY a.animal_code`
+  },
+  requests: {
+    title: "Service requests",
+    dateCol: "r.created_at",
+    statusExpr: "r.status",
+    columns: [
+      ["referenceNo", "Reference no."], ["resident", "Resident"], ["serviceType", "Service"], ["purpose", "Purpose"], ["status", "Status"],
+      ["requestedOn", "Requested on"], ["completedOn", "Completed on"], ["daysToComplete", "Days to complete"]
+    ],
+    sql: (where) => `
+      SELECT r.reference_no AS "referenceNo", COALESCE(u.full_name, '') AS "resident", r.service_type AS "serviceType",
+             COALESCE(r.purpose, '') AS "purpose", r.status AS "status",
+             to_char((r.created_at AT TIME ZONE 'Asia/Manila')::date, 'YYYY-MM-DD') AS "requestedOn",
+             COALESCE(to_char((c.done AT TIME ZONE 'Asia/Manila')::date, 'YYYY-MM-DD'), '') AS "completedOn",
+             CASE WHEN c.done IS NULL THEN '' ELSE round((extract(epoch FROM (c.done - r.created_at)) / 86400.0)::numeric, 1)::text END AS "daysToComplete"
+        FROM service_requests r
+        LEFT JOIN users u ON u.id = r.resident_user_id
+        LEFT JOIN LATERAL (SELECT min((e->>'at')::timestamptz) AS done FROM jsonb_array_elements(r.status_timeline) e WHERE e->>'status' = 'Completed') c ON true
+       WHERE true ${where}
+       ORDER BY r.created_at DESC`
+  },
+  appointments: {
+    title: "Appointments",
+    dateCol: "a.created_at",
+    statusExpr: "a.status",
+    columns: [
+      ["referenceNo", "Reference no."], ["resident", "Resident"], ["category", "Purpose"], ["mode", "Mode"], ["appointmentDate", "Appointment date"],
+      ["timeSlot", "Time slot"], ["status", "Status"], ["bookedOn", "Booked on"]
+    ],
+    sql: (where) => `
+      SELECT a.reference_no AS "referenceNo", COALESCE(u.full_name, '') AS "resident", COALESCE(a.category, '') AS "category", a.purpose AS "mode",
+             COALESCE(to_char(a.appointment_date, 'YYYY-MM-DD'), '') AS "appointmentDate", COALESCE(a.slot_label, '') AS "timeSlot", a.status AS "status",
+             to_char((a.created_at AT TIME ZONE 'Asia/Manila')::date, 'YYYY-MM-DD') AS "bookedOn"
+        FROM appointments a LEFT JOIN users u ON u.id = a.resident_user_id
+       WHERE true ${where}
+       ORDER BY a.created_at DESC`
+  },
+  feedback: {
+    title: "Service ratings and feedback",
+    dateCol: "r.created_at",
+    statusExpr: "r.rating::text",
+    columns: [
+      ["givenOn", "Date"], ["kind", "Type"], ["referenceNo", "Reference no."], ["service", "Service"], ["rating", "Rating (1-5)"], ["comment", "Feedback"], ["resident", "Resident"]
+    ],
+    sql: (where) => `
+      SELECT to_char((r.created_at AT TIME ZONE 'Asia/Manila')::date, 'YYYY-MM-DD') AS "givenOn",
+             CASE r.kind WHEN 'request' THEN 'Service request' ELSE 'Appointment' END AS "kind", r.reference_no AS "referenceNo",
+             r.service_label AS "service", r.rating::text AS "rating", COALESCE(r.comment, '') AS "comment", COALESCE(u.full_name, '') AS "resident"
+        FROM service_ratings r LEFT JOIN users u ON u.id = r.resident_user_id
+       WHERE true ${where}
+       ORDER BY r.created_at DESC`
+  }
+};
+
+app.get("/admin/data-reports/:type", async (req, res) => {
+  const auth = await requireAdminPortalUser(req, res);
+  if (!auth) return;
+  const def = DATA_REPORTS[String(req.params.type || "")];
+  if (!def) return res.status(404).json({ ok: false, message: "Unknown report." });
+
+  const isoDay = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "");
+  const from = isoDay(req.query?.from), to = isoDay(req.query?.to);
+  const status = String(req.query?.status || "").trim().slice(0, 60);
+  const params = [];
+  let where = "";
+  if (from) { params.push(from); where += ` AND (${def.dateCol} AT TIME ZONE 'Asia/Manila')::date >= $${params.length}::date`; }
+  if (to) { params.push(to); where += ` AND (${def.dateCol} AT TIME ZONE 'Asia/Manila')::date <= $${params.length}::date`; }
+  if (status) { params.push(status); where += ` AND ${def.statusExpr} = $${params.length}`; }
+
+  try {
+    const { rows } = await pool.query(`${def.sql(where)} LIMIT ${DATA_REPORT_MAX_ROWS + 1}`, params);
+    const truncated = rows.length > DATA_REPORT_MAX_ROWS;
+    return res.json({
+      ok: true,
+      type: String(req.params.type),
+      title: def.title,
+      columns: def.columns.map(([key, label]) => ({ key, label })),
+      rows: truncated ? rows.slice(0, DATA_REPORT_MAX_ROWS) : rows,
+      truncated,
+      maxRows: DATA_REPORT_MAX_ROWS,
+      filters: { from, to, status },
+      generatedAt: new Date().toISOString(),
+      generatedBy: auth.profile.full_name || auth.profile.email || "Administrator"
+    });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "Unable to build the report.", detail: error.message });
+  }
+});
+
+app.post("/admin/data-reports/log", async (req, res) => {
+  const auth = await requireAdminPortalUser(req, res);
+  if (!auth) return;
+  const type = String(req.body?.type || "");
+  const action = String(req.body?.action || "");
+  if (!DATA_REPORTS[type] || !["export", "print"].includes(action)) return res.status(400).json({ ok: false, message: "Invalid request." });
+  const rows = Math.max(0, Math.min(DATA_REPORT_MAX_ROWS, Number(req.body?.rows) || 0));
+  const format = sanitizePlainTextField(req.body?.format, 20);
+  void insertPortalAuditEvent({
+    action: action === "print" ? "Printed Report" : "Exported Report",
+    description: `${action === "print" ? "Printed" : "Exported"} the "${DATA_REPORTS[type].title}" report (${rows} record${rows === 1 ? "" : "s"})${format ? ` as ${format}` : ""}.`,
+    profile: auth.profile,
+    metadata: { entity: "data_report", reportType: type, rows, format }
+  });
+  return res.json({ ok: true });
+});
+
+/** Barangay Administrator (admin portal) gate: sends the error response itself and returns null when access is refused. */
+async function requireAdminPortalUser(req, res) {
+  const { profile, error } = await resolveProfileFromToken(req);
+  if (error) {
+    res.status(error.status).json({ ok: false, message: error.message });
+    return null;
+  }
+  if (profile.role !== "admin") {
+    res.status(403).json({ ok: false, message: "Barangay Administrator role required." });
+    return null;
+  }
+  return { profile };
+}
+
+/** Barangay Secretary or Barangay Administrator (the dashboard figures both of them see). */
+async function requireSecretaryOrAdminUser(req, res) {
+  const { profile, error } = await resolveProfileFromToken(req);
+  if (error) {
+    res.status(error.status).json({ ok: false, message: error.message });
+    return null;
+  }
+  if (profile.role !== "staff" && profile.role !== "admin") {
+    res.status(403).json({ ok: false, message: "Barangay Secretary or Administrator role required." });
+    return null;
+  }
+  return { profile };
+}
+
+/** Barangay Administrator: ratings summary and recent feedback. ?kind=all|request|appointment */
+// Service ratings and feedback: shown to the Barangay Secretary (Reports & Analytics) and the Barangay Administrator.
+app.get("/admin/ratings", async (req, res) => {
+  const auth = await requireSecretaryOrAdminUser(req, res);
+  if (!auth) return;
+  const kind = String(req.query?.kind || "all");
+  const filterKind = kind === "request" || kind === "appointment" ? kind : null;
+  const where = filterKind ? "WHERE r.kind = $1" : "";
+  const params = filterKind ? [filterKind] : [];
+  try {
+    const [dist, byService, recent] = await Promise.all([
+      pool.query(`SELECT r.rating, count(*)::int AS n FROM service_ratings r ${where} GROUP BY r.rating`, params),
+      pool.query(
+        `SELECT r.service_label AS label, count(*)::int AS n, round(avg(r.rating)::numeric, 2)::float AS avg
+           FROM service_ratings r ${where} GROUP BY r.service_label ORDER BY n DESC, label LIMIT 8`, params),
+      pool.query(
+        `SELECT r.id::text, r.kind, r.reference_no, r.service_label, r.rating, r.comment, r.created_at, u.full_name
+           FROM service_ratings r LEFT JOIN users u ON u.id = r.resident_user_id
+           ${where} ORDER BY r.created_at DESC LIMIT 50`, params)
+    ]);
+    const distribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    let total = 0, sum = 0;
+    for (const row of dist.rows) { distribution[row.rating] = row.n; total += row.n; sum += row.rating * row.n; }
+    return res.json({
+      ok: true,
+      summary: { total, average: total ? Math.round((sum / total) * 100) / 100 : null, distribution },
+      byService: byService.rows,
+      recent: recent.rows.map((r) => ({
+        id: r.id, kind: r.kind, referenceNo: r.reference_no, serviceLabel: r.service_label,
+        rating: r.rating, comment: r.comment || "", createdAt: r.created_at, residentName: r.full_name || "Resident"
+      }))
+    });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "Unable to load feedback.", detail: error.message });
+  }
 });
 
 app.get("/requests/events", async (req, res) => {
@@ -3367,6 +3900,7 @@ app.get("/requests", async (req, res) => {
     });
   }
 
+  if (actor.portal === "resident") data = data.filter((row) => !isArchivedForResident(row));
   const requestRows = data.map(normalizeRequestRow);
   return res.json({
     ok: true,
@@ -3798,11 +4332,13 @@ app.get("/requests/:id/document-data", async (req, res) => {
     let resident = null;
     const residentId = parseResidentUserId(row.residentUserId);
     if (residentId) {
-      const u = await User.findById(residentId).select("fullName email contactNumber residentProfile").lean();
+      const u = await User.findById(residentId).select("fullName email contactNumber residentPhotoFileId residentProfile").lean();
       if (u) {
         const rp = u.residentProfile || {};
         const birth = rp.birthDate ? new Date(rp.birthDate) : null;
         resident = {
+          id: String(u._id),
+          photoUrl: u.residentPhotoFileId ? `/files/${u.residentPhotoFileId}` : "",
           fullName: String(u.fullName || "").trim(),
           email: publicEmail(u.email),
           contactNumber: u.contactNumber || "",
@@ -3960,6 +4496,7 @@ app.get("/appointments", async (req, res) => {
     });
   }
 
+  if (actor.portal === "resident") data = data.filter((row) => !isArchivedForResident(row));
   const appointmentRows = data.map(normalizeAppointmentRow);
   return res.json({
     ok: true,
@@ -4065,9 +4602,11 @@ app.post("/appointments", async (req, res) => {
   const auth = await requireResidentPortalUser(req, res);
   if (!auth) return;
 
-  const { purpose, appointmentDate, slotId } = req.body || {};
+  const { purpose, appointmentDate, slotId, category, purposeDetails } = req.body || {};
 
   const safePurpose = sanitizePlainTextField(purpose, MAX_APPOINTMENT_PURPOSE_LEN);
+  // Free-text reason for the visit (e.g. "Meeting with the Barangay Captain about ..."). Optional, except for "Others".
+  const safePurposeDetails = sanitizePlainTextField(purposeDetails, 300);
   const safeAppointmentDate = parseLocalDateString(appointmentDate);
 
   if (!safePurpose || !safeAppointmentDate || slotId === undefined || slotId === null || slotId === "") {
@@ -4093,6 +4632,30 @@ app.post("/appointments", async (req, res) => {
     return res.status(400).json({
       ok: false,
       message: "That appointment purpose is not available. Please refresh and choose a valid option."
+    });
+  }
+
+  // Reason for booking: must be one of the predefined appointment categories.
+  const safeCategory = sanitizePlainTextField(category, 120);
+  let categoryAllowed = null;
+  try {
+    if (safeCategory) {
+      categoryAllowed = await ReasonOption.findOne({ kind: "appointment-category", label: safeCategory, archivedAt: null }).select("_id").lean();
+    }
+  } catch (_error) {
+    categoryAllowed = null;
+  }
+  if (!categoryAllowed) {
+    return res.status(400).json({
+      ok: false,
+      message: "Please choose the purpose of your appointment from the list."
+    });
+  }
+
+  if (/^others?$/i.test(safeCategory) && safePurposeDetails.length < 3) {
+    return res.status(400).json({
+      ok: false,
+      message: "Please describe the purpose of your appointment."
     });
   }
 
@@ -4142,6 +4705,8 @@ app.post("/appointments", async (req, res) => {
     referenceNo,
     residentUserId: resolvedResidentUserId,
     purpose: safePurpose,
+    category: safeCategory,
+    purposeDetails: safePurposeDetails || null,
     appointmentDate: safeAppointmentDate,
     slotId: parsedSlotId,
     slotLabel: slotMeta?.label || null,
@@ -4164,7 +4729,7 @@ app.post("/appointments", async (req, res) => {
 
   void insertPortalAuditEvent({
     action: "Updated Record",
-    description: `Booked appointment ${referenceNo}. Date: ${safeAppointmentDate}. Time: ${appointmentRow.timeLabel || `slot ID ${parsedSlotId}`}. Purpose: ${safePurpose}. Status: ${appointmentRow.status || "Pending Review"}. Appointment ID: ${data?._id ?? "—"}.`,
+    description: `Booked appointment ${referenceNo}. Date: ${safeAppointmentDate}. Time: ${appointmentRow.timeLabel || `slot ID ${parsedSlotId}`}. Mode: ${safePurpose}. Purpose: ${safeCategory}. Status: ${appointmentRow.status || "Pending Review"}. Appointment ID: ${data?._id ?? "—"}.`,
     profile: auth.profile,
     performedByRole: "resident",
     metadata: {
@@ -4253,6 +4818,13 @@ app.patch("/appointments/:id/status", async (req, res) => {
     return res.status(400).json({
       ok: false,
       message: transitionCheck.message || "Invalid status transition."
+    });
+  }
+
+  if (mappedStatus === "Confirmed" && String(existing.status || "").trim() !== "Pending Review") {
+    return res.status(400).json({
+      ok: false,
+      message: "Only an appointment that is Pending Review can be approved."
     });
   }
 
@@ -4480,7 +5052,7 @@ app.post("/faq/chat", faqChatLimiter, async (req, res) => {
   const loadAllFaqs = async () => {
     if (!isAiConfigured()) return retrieved.matches;
     try {
-      const allRows = await FaqEntry.find({ isActive: true }).sort({ sortOrder: 1 }).limit(30).lean();
+      const allRows = await FaqEntry.find({ isActive: true }).sort({ sortOrder: 1 }).limit(150).lean();
       const seen = new Set(retrieved.matches.map((m) => m.id));
       const rest = allRows.filter((row) => !seen.has(String(row._id))).map((row) => normalizeFaqMatch(row, 0, []));
       return [...retrieved.matches, ...rest];
@@ -4543,7 +5115,7 @@ app.post("/faq/chat", faqChatLimiter, async (req, res) => {
 app.get("/announcements", async (_req, res) => {
   let announcements;
   try {
-    announcements = await CommunityAnnouncement.find({ isActive: true, archivedAt: null })
+    announcements = await CommunityAnnouncement.find(publishedAnnouncementFilter())
       .sort({ createdAt: -1 })
       .lean();
   } catch (error) {
@@ -4564,7 +5136,7 @@ app.get("/resident/announcements", async (req, res) => {
   const auth = await requireResidentPortalUser(req, res);
   if (!auth) return;
 
-  const filter = { isActive: true, archivedAt: null };
+  const filter = publishedAnnouncementFilter();
   const filterRole = String(req.query?.postedByRole ?? "").trim();
   if (filterRole === "admin" || filterRole === "staff") filter.postedByRole = { $in: ["admin", "staff"] };
 
@@ -4692,6 +5264,31 @@ app.post("/admin/announcements", async (req, res) => {
     return res.status(400).json({ ok: false, message: "Announcement details are required." });
   }
 
+  // Optional scheduled posting: hidden from residents until publishAt, then published by the background job.
+  let publishAt = null;
+  if (req.body?.publishAt) {
+    const when = new Date(String(req.body.publishAt));
+    if (Number.isNaN(when.getTime())) return res.status(400).json({ ok: false, message: "The scheduled date and time is not valid." });
+    if (when.getTime() < Date.now() + 60 * 1000) return res.status(400).json({ ok: false, message: "Pick a scheduled time that is at least a minute from now." });
+    if (when.getTime() > Date.now() + 366 * 24 * 60 * 60 * 1000) return res.status(400).json({ ok: false, message: "Posts can be scheduled up to one year ahead." });
+    publishAt = when;
+  }
+
+  // Optional picture, uploaded first through POST /admin/announcement-images.
+  let imageFileId = null;
+  if (req.body?.imageFileId) {
+    const wanted = String(req.body.imageFileId);
+    let ok = false;
+    if (isValidId(wanted)) {
+      try {
+        const { rows } = await pool.query("SELECT 1 FROM files WHERE id = $1::uuid AND category = $2", [wanted, CATEGORY.ANNOUNCEMENT_IMAGE]);
+        ok = rows.length > 0;
+      } catch (_e) { ok = false; }
+    }
+    if (!ok) return res.status(400).json({ ok: false, message: "The picture could not be found. Please attach it again." });
+    imageFileId = wanted;
+  }
+
   let created;
   try {
     created = await CommunityAnnouncement.create({
@@ -4699,7 +5296,11 @@ app.post("/admin/announcements", async (req, res) => {
       title: safeTitle,
       body: safeBody,
       isActive: true,
-      postedByRole: auth.profile?.role ?? null
+      postedByRole: auth.profile?.role ?? null,
+      imageFileId,
+      publishAt,
+      scheduledSms: Boolean(publishAt) && req.body?.sendSms === true,
+      scheduledSmsPuroks: publishAt ? parseSmsPuroks(req.body?.smsPuroks) : []
     });
   } catch (error) {
     return res.status(500).json({
@@ -4710,11 +5311,14 @@ app.post("/admin/announcements", async (req, res) => {
   }
 
   const createdRow = normalizeAnnouncementRow(created.toObject());
-  broadcastAnnouncementEvent({ type: "created", announcement: createdRow });
+  if (!publishAt) broadcastAnnouncementEvent({ type: "created", announcement: createdRow });
 
   // Optional SMS blast via TextBee (runs in the background so posting stays fast).
+  // A scheduled post sends its SMS at publish time instead (see processDueAnnouncements).
   let smsInfo = { requested: false };
-  if (req.body?.sendSms === true) {
+  if (publishAt) {
+    smsInfo = { requested: req.body?.sendSms === true, scheduled: true };
+  } else if (req.body?.sendSms === true) {
     if (!isSmsConfigured()) {
       smsInfo = { requested: true, queued: 0, message: "SMS is not configured on the server." };
     } else {
@@ -4749,7 +5353,7 @@ app.post("/admin/announcements", async (req, res) => {
 
   void insertPortalAuditEvent({
     action: "Updated Record",
-    description: `Posted community announcement ID ${createdRow.id}. Category: "${safeCategory}". Title: "${safeTitle}". Posted by role: ${createdRow.postedByRole || auth.profile?.role || "—"}.`,
+    description: `${publishAt ? `Scheduled (for ${publishAt.toISOString()})` : "Posted"} community announcement ID ${createdRow.id}. Category: "${safeCategory}". Title: "${safeTitle}". Posted by role: ${createdRow.postedByRole || auth.profile?.role || "—"}.${imageFileId ? " With a picture." : ""}`,
     profile: auth.profile,
     metadata: {
       entity: "community_announcement",
@@ -4762,11 +5366,127 @@ app.post("/admin/announcements", async (req, res) => {
 
   return res.status(201).json({
     ok: true,
-    message: "Announcement posted.",
+    message: publishAt ? "Announcement scheduled." : "Announcement posted.",
     announcement: createdRow,
     sms: smsInfo
   });
 });
+
+/** Staff uploads the picture for an announcement. Multipart field "file" (JPEG, PNG or WebP, max 5MB). */
+app.post(
+  "/admin/announcement-images",
+  adminStaffCreateLimiter,
+  async (req, res, next) => {
+    const auth = await requireStaffPortalUser(req, res);   // authenticate before buffering the upload
+    if (!auth) return;
+    req.annAuth = auth;
+    next();
+  },
+  uploadMiddleware(CATEGORY.ANNOUNCEMENT_IMAGE),
+  async (req, res) => {
+    if (!req.file || !req.file.buffer || req.file.buffer.length === 0) {
+      return res.status(400).json({ ok: false, message: "Choose a picture to upload." });
+    }
+    const mime = sniffImageMimeFromBuffer(req.file.buffer);
+    if (!mime || mime === "image/gif") {
+      return res.status(400).json({ ok: false, message: "Unsupported image type. Use a JPEG, PNG or WebP picture." });
+    }
+    try {
+      const fileId = await storeFile(
+        { originalname: "announcement-image", mimetype: mime, buffer: req.file.buffer },
+        { category: CATEGORY.ANNOUNCEMENT_IMAGE, uploadedBy: req.annAuth.authUserId || null }
+      );
+      return res.status(201).json({ ok: true, fileId, imageUrl: `/announcement-images/${fileId}` });
+    } catch (error) {
+      return res.status(500).json({ ok: false, message: "Unable to upload the picture.", detail: error.message });
+    }
+  }
+);
+
+/**
+ * Announcement pictures are shown on public pages (the landing page and residents' bulletin), where an <img> cannot
+ * send a login token. This route therefore serves ONLY files stored as announcement pictures, nothing else.
+ */
+app.get("/announcement-images/:id", async (req, res) => {
+  res.set("Cross-Origin-Resource-Policy", "cross-origin");
+  const id = String(req.params.id || "");
+  if (!isValidId(id)) return res.status(400).json({ ok: false, message: "Invalid file id." });
+  try {
+    const { rows } = await pool.query("SELECT category FROM files WHERE id = $1::uuid", [id]);
+    if (!rows.length || rows[0].category !== CATEGORY.ANNOUNCEMENT_IMAGE) {
+      return res.status(404).json({ ok: false, message: "Picture not found." });
+    }
+  } catch (_e) {
+    return res.status(500).json({ ok: false, message: "Unable to load the picture." });
+  }
+  return streamFile(id, res);
+});
+
+/**
+ * Publishes scheduled announcements whose time has come: pushes the live update to open resident pages and sends the
+ * SMS that was requested when the post was scheduled. Each post is claimed once (scheduledDoneAt), so it never sends twice.
+ */
+let announcementSchedulerBusy = false;
+async function processDueAnnouncements() {
+  if (announcementSchedulerBusy) return;
+  announcementSchedulerBusy = true;
+  try {
+    const due = await CommunityAnnouncement.find({
+      publishAt: { $ne: null, $lte: new Date() },
+      scheduledDoneAt: null,
+      archivedAt: null,
+      isActive: true
+    }).lean();
+    for (const row of due) {
+      // eslint-disable-next-line no-await-in-loop
+      const claimed = await CommunityAnnouncement.findOneAndUpdate(
+        { _id: row._id, scheduledDoneAt: null },
+        { $set: { scheduledDoneAt: new Date() } },
+        { new: true }
+      ).lean();
+      if (!claimed) continue;   // another run got it first
+      const announcement = normalizeAnnouncementRow(claimed);
+      broadcastAnnouncementEvent({ type: "created", announcement });
+      let smsNote = "";
+      if (claimed.scheduledSms) {
+        if (!isSmsConfigured()) {
+          smsNote = " SMS was requested but SMS is not configured on the server.";
+        } else {
+          try {
+            const puroks = Array.isArray(claimed.scheduledSmsPuroks) ? claimed.scheduledSmsPuroks : [];
+            // eslint-disable-next-line no-await-in-loop
+            const { numbers, userIds } = await collectResidentSmsNumbers(puroks);
+            if (numbers.length) {
+              const r = await sendSmsBatch(numbers, buildAnnouncementSms({ category: claimed.category, title: claimed.title, body: claimed.body }), {
+                purpose: "announcement",
+                relatedType: "announcement",
+                relatedId: announcement.id,
+                createdByEmail: null,
+                userIds
+              });
+              smsNote = ` SMS: ${r.sent} sent, ${r.failed} failed.`;
+            } else {
+              smsNote = " SMS: no eligible recipients.";
+            }
+          } catch (error) {
+            smsNote = " SMS could not be sent.";
+            console.error("[announcements] scheduled SMS failed:", error.message);
+          }
+        }
+      }
+      void insertPortalAuditEvent({
+        action: "Updated Record",
+        description: `Published scheduled announcement ID ${announcement.id}. Title: "${String(claimed.title || "").trim()}".${smsNote}`,
+        performedByName: "System (scheduled post)",
+        metadata: { entity: "community_announcement", announcementId: announcement.id, scheduled: true }
+      });
+    }
+  } catch (error) {
+    console.error("[announcements] scheduler error:", error.message);
+  } finally {
+    announcementSchedulerBusy = false;
+  }
+}
 
 /** List all announcements (including inactive) for admin reporting table. */
 app.get("/admin/announcements", async (req, res) => {
@@ -5108,14 +5828,8 @@ function appointmentPreferredStartHour24(slot) {
 }
 
 app.get("/admin/analytics/hourly-demand", async (req, res) => {
-  const auth = await requireStaffPortalUser(req, res);
+  const auth = await requireSecretaryOrAdminUser(req, res);
   if (!auth) return;
-  if (auth.profile.role !== "staff") {
-    return res.status(403).json({
-      ok: false,
-      message: "Barangay Secretary role required to view hourly demand analytics."
-    });
-  }
 
   const fromDate = parseLocalDateString(req.query?.from);
   const toDate = parseLocalDateString(req.query?.to);
@@ -5291,14 +6005,8 @@ app.get("/admin/analytics/hourly-demand", async (req, res) => {
 });
 
 app.get("/admin/analytics/summary", async (req, res) => {
-  const auth = await requireStaffPortalUser(req, res);
+  const auth = await requireSecretaryOrAdminUser(req, res);
   if (!auth) return;
-  if (auth.profile.role !== "staff") {
-    return res.status(403).json({
-      ok: false,
-      message: "Barangay Secretary role required to view analytics."
-    });
-  }
 
   let requestsTotal, requestsCompleted, appointmentsTotal, appointmentsCompleted;
   try {
@@ -5502,14 +6210,8 @@ app.post(
   "/admin/analytics/decision-insight",
   adminAnalyticsDecisionInsightLimiter,
   async (req, res) => {
-    const auth = await requireStaffPortalUser(req, res);
+    const auth = await requireSecretaryOrAdminUser(req, res);
     if (!auth) return;
-    if (auth.profile.role !== "staff") {
-      return res.status(403).json({
-        ok: false,
-        message: "Barangay Secretary role required to generate decision insights."
-      });
-    }
 
     const { summary: rawSummary, hourlyDemand: rawHourly } = req.body || {};
     if (!rawSummary || typeof rawSummary !== "object" || !rawHourly || typeof rawHourly !== "object") {
@@ -5583,7 +6285,7 @@ const RESIDENT_SEX = ["Male", "Female"];
 const RESIDENT_CIVIL = ["Single", "Married", "Widowed", "Divorced", "Separated", "Common Law/ Live-in", "Unknown", "Annulled"];
 const RESIDENT_CITIZENSHIP = ["Filipino", "Dual Citizenship", "Foreigner"];
 const RESIDENT_SELECT =
-  "residentId email fullName contactNumber accountStatus residentSelfRegistered createdAt smsOptOut loginIssued residentProfile";
+  "residentId email fullName contactNumber accountStatus residentSelfRegistered createdAt smsOptOut loginIssued residentPhotoFileId residentProfile";
 const RESIDENT_SORTS = {
   name: { fullName: 1, _id: 1 },
   name_desc: { fullName: -1, _id: -1 },
@@ -5615,6 +6317,8 @@ function mapResidentProfilingRow(row) {
     registeredAt: row.createdAt || null,
     smsOptOut: Boolean(row.smsOptOut),
     loginIssued: row.loginIssued !== false,
+    photoFileId: row.residentPhotoFileId ? String(row.residentPhotoFileId) : "",
+    photoUrl: row.residentPhotoFileId ? `/files/${row.residentPhotoFileId}` : "",
     philsysId: rp.philsysId || "",
     inhabitantType: rp.inhabitantType || "",
     lastName: rp.lastName || "",
@@ -5909,6 +6613,22 @@ app.get("/staff/residents/stats", async (req, res) => {
 });
 
 /**
+ * Preview of the Resident ID the next added resident will get (Add Resident dialog). It only peeks at the
+ * sequence and does not reserve the number: the real ID is still assigned atomically when the resident is saved.
+ */
+app.get("/staff/residents/next-id", async (req, res) => {
+  const auth = await requireResidentProfilingAccess(req, res);
+  if (!auth) return;
+  try {
+    const { rows } = await pool.query("SELECT last_value, is_called FROM resident_id_seq");
+    const n = Number(rows[0].last_value) + (rows[0].is_called ? 1 : 0);
+    return res.json({ ok: true, residentId: "SB" + String(n).padStart(5, "0") });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "Unable to preview the next Resident ID.", detail: error.message });
+  }
+});
+
+/**
  * Staff adds a resident to the records (RBI). By default this creates the record only (no login),
  * exactly like the RBI import. Send `issueLogin: true` to also issue a login in the same step:
  * then a unique Resident ID + password the resident uses to log in are returned once (the password
@@ -5940,16 +6660,8 @@ app.post("/staff/residents", adminStaffCreateLimiter, async (req, res) => {
     }
   }
 
-  let customId = "";
-  if (String(body.residentId || "").trim()) {
-    customId = normalizeResidentId(body.residentId);
-    if (!customId) {
-      return res.status(400).json({
-        ok: false,
-        message: "Resident ID must look like SB00021 (SB followed by at least 5 digits)."
-      });
-    }
-  }
+  // Resident IDs are always auto-generated (the Add Resident form shows a read-only preview).
+  const customId = "";
 
   const issueLogin = body.issueLogin === true || body.issueLogin === "true";
   const sendSms = issueLogin && (body.sendSms === true || body.sendSms === "true");
@@ -6276,6 +6988,78 @@ app.get("/staff/residents/:id", async (req, res) => {
     });
   } catch (error) {
     return res.status(500).json({ ok: false, message: "Unable to load resident.", detail: error.message });
+  }
+});
+
+/**
+ * Staff uploads (or replaces) a resident's 2x2 photo. It is used for the auto-generated documents and
+ * is also the photo shown in Resident Profiling. Multipart field name: "file" (JPEG, PNG or WebP, max 5MB).
+ */
+app.post(
+  "/staff/residents/:id/photo",
+  adminStaffCreateLimiter,
+  // authenticate BEFORE buffering the upload so anonymous requests cannot push files into memory
+  async (req, res, next) => {
+    const auth = await requireResidentProfilingAccess(req, res);
+    if (!auth) return;
+    req.profilingAuth = auth;
+    next();
+  },
+  uploadMiddleware(CATEGORY.RESIDENT_PHOTO),
+  async (req, res) => {
+    const auth = req.profilingAuth;
+    const id = String(req.params.id || "");
+    if (!isValidId(id)) return res.status(400).json({ ok: false, message: "Invalid resident id." });
+    if (!req.file || !req.file.buffer || req.file.buffer.length === 0) {
+      return res.status(400).json({ ok: false, message: "Choose a photo to upload." });
+    }
+    const mime = sniffImageMimeFromBuffer(req.file.buffer);
+    if (!mime || mime === "image/gif") {
+      return res.status(400).json({ ok: false, message: "Unsupported image type. Use JPEG, PNG or WebP." });
+    }
+    let previousFileId = null;
+    try {
+      const current = await User.findOne(confirmedResidentQuery({ _id: id })).select("residentPhotoFileId residentId").lean();
+      if (!current) return res.status(404).json({ ok: false, message: "Resident not found." });
+      previousFileId = current.residentPhotoFileId || null;
+    } catch (error) {
+      return res.status(500).json({ ok: false, message: "Unable to save photo.", detail: error.message });
+    }
+    let newFileId;
+    try {
+      newFileId = await storeFile(
+        { originalname: "resident-photo", mimetype: mime, buffer: req.file.buffer },
+        { category: CATEGORY.RESIDENT_PHOTO, uploadedBy: auth.authUserId || null }
+      );
+      await User.findByIdAndUpdate(id, { $set: { residentPhotoFileId: newFileId } });
+    } catch (error) {
+      if (newFileId) await deleteFile(newFileId);
+      return res.status(500).json({ ok: false, message: "Unable to save photo.", detail: error.message });
+    }
+    if (previousFileId) await deleteFile(previousFileId);
+    void insertPortalAuditEvent({
+      action: "Updated Record",
+      description: "Barangay Secretary updated the 2x2 photo of a resident.",
+      profile: auth.profile,
+      metadata: { entity: "resident_record", residentUserId: id, photo: true }
+    });
+    return res.json({ ok: true, photoFileId: newFileId, photoUrl: `/files/${newFileId}` });
+  }
+);
+
+app.delete("/staff/residents/:id/photo", adminStaffCreateLimiter, async (req, res) => {
+  const auth = await requireResidentProfilingAccess(req, res);
+  if (!auth) return;
+  const id = String(req.params.id || "");
+  if (!isValidId(id)) return res.status(400).json({ ok: false, message: "Invalid resident id." });
+  try {
+    const current = await User.findOne(confirmedResidentQuery({ _id: id })).select("residentPhotoFileId").lean();
+    if (!current) return res.status(404).json({ ok: false, message: "Resident not found." });
+    await User.findByIdAndUpdate(id, { $set: { residentPhotoFileId: null } });
+    if (current.residentPhotoFileId) await deleteFile(current.residentPhotoFileId);
+    return res.json({ ok: true });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "Unable to remove photo.", detail: error.message });
   }
 });
 
@@ -6847,23 +7631,31 @@ app.patch("/admin/profiles/account-status", async (req, res) => {
   });
 });
 
-/** System administrator creates the Barangay Secretary (staff) account in the database. */
+/**
+ * Creates a barangay personnel account in the database.
+ * System administrator: Barangay Secretary (staff) or Barangay Administrator (admin).
+ * Barangay Administrator: Barangay Secretary (staff) only, so an administrator cannot create other administrators.
+ */
 app.post("/admin/staff", adminStaffCreateLimiter, async (req, res) => {
-  const auth = await requireStaffPortalUser(req, res);
-  if (!auth) return;
-  if (auth.profile.role !== "system-admin") {
+  const { profile: actorProfile, error: actorError } = await resolveProfileFromToken(req);
+  if (actorError) {
+    return res.status(actorError.status).json({ ok: false, message: actorError.message });
+  }
+  if (actorProfile.role !== "system-admin" && actorProfile.role !== "admin") {
     return res.status(403).json({
       ok: false,
-      message: "Only system administrators can create Barangay Secretary accounts."
+      message: "Only the Barangay Administrator or a system administrator can create personnel accounts."
     });
   }
+  const auth = { profile: actorProfile };
 
   const body = req.body || {};
   const { fullName, email, password } = body;
+  const newRole = actorProfile.role === "system-admin" && body.role === "admin" ? "admin" : "staff";   // Barangay Administrator or Barangay Secretary
   const normalizedEmail = normalizeEmail(email);
   const safeFullName = sanitizeFullNameForStorage(fullName);
   const safePassword = String(password || "");
-  const perms = defaultStaffPermissionsAllTrue();
+  const perms = newRole === "staff" ? defaultStaffPermissionsAllTrue() : null;
 
   if (!safeFullName || !normalizedEmail || !safePassword) {
     return res.status(400).json({
@@ -6924,10 +7716,10 @@ app.post("/admin/staff", adminStaffCreateLimiter, async (req, res) => {
       email: normalizedEmail,
       passwordHash,
       fullName: safeFullName,
-      role: "staff",
+      role: newRole,
       authProvider: "local",
       isActive: true,
-      staffPermissions: perms
+      ...(perms ? { staffPermissions: perms } : {})
     });
   } catch (error) {
     if (error?.code === 11000) {
@@ -6938,14 +7730,14 @@ app.post("/admin/staff", adminStaffCreateLimiter, async (req, res) => {
     }
     return res.status(500).json({
       ok: false,
-      message: "Unable to create Barangay Secretary account.",
+      message: `Unable to create ${newRole === "admin" ? "Barangay Administrator" : "Barangay Secretary"} account.`,
       detail: error.message
     });
   }
 
   void insertPortalAuditEvent({
     action: "Updated Record",
-    description: `Created Barangay Secretary account for ${normalizedEmail}. Name: "${safeFullName}". Permissions JSON keys: ${Object.keys(perms || {}).join(", ") || "—"}.`,
+    description: `Created ${newRole === "admin" ? "Barangay Administrator" : "Barangay Secretary"} account for ${normalizedEmail}. Name: "${safeFullName}". Permissions JSON keys: ${Object.keys(perms || {}).join(", ") || "—"}.`,
     profile: auth.profile,
     metadata: {
       entity: "staff_account",
@@ -6957,11 +7749,11 @@ app.post("/admin/staff", adminStaffCreateLimiter, async (req, res) => {
 
   return res.status(201).json({
     ok: true,
-    message: "Barangay Secretary account created.",
+    message: `${newRole === "admin" ? "Barangay Administrator" : "Barangay Secretary"} account created.`,
     user: {
       email: normalizedEmail,
       fullName: safeFullName,
-      role: "staff",
+      role: newRole,
       staffPermissions: perms
     }
   });
@@ -7173,7 +7965,7 @@ app.post("/admin/service-catalog", async (req, res) => {
   const auth = await requireStaffPortalUser(req, res);
   if (!auth) return;
 
-  const { name, requiredDocuments, processingTime, status } = req.body || {};
+  const { name, requiredDocuments, processingTime, validity, status } = req.body || {};
   if (!name || !String(name).trim()) {
     return res.status(400).json({ ok: false, message: "Service name is required." });
   }
@@ -7187,6 +7979,7 @@ app.post("/admin/service-catalog", async (req, res) => {
       serviceName: String(name).trim(),
       requiredDocuments: String(requiredDocuments ?? "").trim(),
       processingTime: String(processingTime || "1-2 Days").trim(),
+      validity: String(validity ?? "").trim().slice(0, 60),
       status: nextStatus,
       archivedAt: null
     });
@@ -7228,11 +8021,12 @@ app.patch("/admin/service-catalog/:id", async (req, res) => {
     return res.status(400).json({ ok: false, message: "Invalid service id." });
   }
 
-  const { name, requiredDocuments, processingTime, status } = req.body || {};
+  const { name, requiredDocuments, processingTime, validity, status } = req.body || {};
   const updatePayload = {};
   if (typeof name === "string" && name.trim()) updatePayload.serviceName = name.trim();
   if (typeof requiredDocuments === "string") updatePayload.requiredDocuments = requiredDocuments.trim();
   if (typeof processingTime === "string") updatePayload.processingTime = processingTime.trim();
+  if (typeof validity === "string") updatePayload.validity = validity.trim().slice(0, 60);
   if (typeof status === "string") {
     const allowedStatuses = new Set(["Active", "Under Review", "Inactive"]);
     if (allowedStatuses.has(status)) updatePayload.status = status;
@@ -7785,6 +8579,22 @@ app.delete("/admin/appointment-purpose-types/:id", async (req, res) => {
   return res.json({ ok: true, purpose: row });
 });
 
+/** Predefined dropdown choices: kind = appointment-category | certificate-purpose | indigency-purpose (residents and staff). */
+app.get("/reason-options/:kind", async (req, res) => {
+  const actor = await requireStaffOrAuthenticatedResident(req, res);
+  if (!actor) return;
+  const kind = String(req.params.kind || "");
+  if (kind !== "appointment-category" && kind !== "certificate-purpose" && kind !== "indigency-purpose") {
+    return res.status(400).json({ ok: false, message: "Unknown option list." });
+  }
+  try {
+    const rows = await ReasonOption.find({ kind, archivedAt: null }).sort({ sortOrder: 1, label: 1 }).lean();
+    return res.json({ ok: true, options: rows.map((r) => ({ id: String(r._id), label: r.label, sortOrder: r.sortOrder ?? 0 })) });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "Unable to load the options.", detail: error.message });
+  }
+});
+
 /** Active appointment purposes for resident booking UI (ordered). */
 app.get("/resident/appointment-purpose-types", async (req, res) => {
   const auth = await requireResidentPortalUser(req, res);
@@ -8137,12 +8947,9 @@ const SMS_LOG_PURPOSE_LABELS = {
   account_issued: "Account Issued (Resident ID)"
 };
 
-app.get("/system-admin/sms-logs", async (req, res) => {
-  const auth = await requireStaffPortalUser(req, res);
+app.get(["/system-admin/sms-logs", "/admin/sms-logs"], async (req, res) => {
+  const auth = await requireSystemOrBarangayAdmin(req, res, "Barangay Administrator or system admin role is required to view the SMS log.");
   if (!auth) return;
-  if (auth.profile.role !== "system-admin") {
-    return res.status(403).json({ ok: false, message: "System admin role is required to view the SMS log." });
-  }
   try {
     const offRaw = Number.parseInt(String(req.query?.offset ?? "0"), 10);
     const offset = Number.isFinite(offRaw) && offRaw >= 0 ? Math.min(offRaw, 1_000_000) : 0;
@@ -8211,15 +9018,9 @@ app.get("/system-admin/sms-logs", async (req, res) => {
 });
 
 /** Merges our own auth audit events (logins/registrations/password changes) with portal audit events for the system-admin audit UI. */
-app.get("/system-admin/audit-logs", async (req, res) => {
-  const auth = await requireStaffPortalUser(req, res);
+app.get(["/system-admin/audit-logs", "/admin/audit-logs"], async (req, res) => {
+  const auth = await requireSystemOrBarangayAdmin(req, res, "Barangay Administrator or system admin role is required to view audit logs.");
   if (!auth) return;
-  if (auth.profile.role !== "system-admin") {
-    return res.status(403).json({
-      ok: false,
-      message: "System admin role is required to view audit logs."
-    });
-  }
 
   const offsetRaw = req.query?.offset;
   const paginate =
@@ -8563,8 +9364,17 @@ function todayPH() {
   return new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+/** A DATE column as "YYYY-MM-DD" (or ""), whether the driver gave a string or a Date. */
+function dateOnlyString(v) {
+  if (!v) return "";
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? "" : new Date(v.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const m = String(v).match(/^\d{4}-\d{2}-\d{2}/);
+  return m ? m[0] : "";
+}
+
 function normalizeAnimalRow(row) {
   const vaccinated = Boolean(row.vaccinated);
+  const proofStatus = row.proofStatus || "none";
   return {
     id: String(row._id),
     animalCode: row.animalCode,
@@ -8576,8 +9386,25 @@ function normalizeAnimalRow(row) {
     name: row.name || "",
     species: row.species,
     speciesOther: row.speciesOther || "",
+    breed: row.breed || "",
+    color: row.color || "",
+    sex: row.sex || "Unknown",
+    birthDate: dateOnlyString(row.birthDate),
+    markings: row.markings || "",
+    photoFileId: row.photoFileId ? String(row.photoFileId) : "",
+    photoUrl: row.photoFileId ? `/files/${row.photoFileId}` : "",
+    proofFileId: row.vaccinationProofFileId ? String(row.vaccinationProofFileId) : "",
+    proofUrl: row.vaccinationProofFileId ? `/files/${row.vaccinationProofFileId}` : "",
+    vaccineName: row.vaccineName || "",
+    lastVaccinationDate: dateOnlyString(row.lastVaccinationDate),
+    nextVaccinationDue: dateOnlyString(row.nextVaccinationDue),
+    proofStatus,
+    proofReviewedBy: row.proofReviewedBy || "",
+    proofReviewedAt: row.proofReviewedAt || null,
+    proofRejectReason: row.proofRejectReason || "",
     vaccinated,
-    status: vaccinated ? "Vaccinated" : "Not Vaccinated",
+    // A resident's own claim is not a vaccination record until staff approve the proof.
+    status: vaccinated ? "Vaccinated" : proofStatus === "pending" ? "Pending Approval" : "Not Vaccinated",
     archivedAt: row.archivedAt || null,
     createdAt: row.createdAt
   };
@@ -8618,6 +9445,50 @@ async function parseAnimalBody(body, { partial = false } = {}) {
     if (out.species) out.speciesOther = out.species === "Other" ? v : "";
     else if (has("speciesOther")) out.speciesOther = v;
   }
+  // Pet profile details (all optional).
+  if (has("breed")) out.breed = sanitizePlainTextField(b.breed, 80);
+  if (has("color")) out.color = sanitizePlainTextField(b.color, 60);
+  if (has("markings")) out.markings = sanitizePlainTextField(b.markings, 250);
+  if (has("sex")) {
+    const v = String(b.sex || "Unknown").trim();
+    if (!["Male", "Female", "Unknown"].includes(v)) return { error: "Sex must be Male, Female or Unknown." };
+    out.sex = v;
+  }
+  const today = todayPH();
+  if (has("birthDate")) {
+    const raw = String(b.birthDate || "").trim();
+    if (!raw) out.birthDate = null;
+    else {
+      const d = parseLocalDateString(raw);
+      if (!d) return { error: "Birth date is not a valid date." };
+      if (d > today) return { error: "Birth date cannot be in the future." };
+      out.birthDate = d;
+    }
+  }
+  // Vaccination details.
+  if (has("vaccineName")) out.vaccineName = sanitizePlainTextField(b.vaccineName, 80);
+  if (has("lastVaccinationDate")) {
+    const raw = String(b.lastVaccinationDate || "").trim();
+    if (!raw) out.lastVaccinationDate = null;
+    else {
+      const d = parseLocalDateString(raw);
+      if (!d) return { error: "Date vaccinated is not a valid date." };
+      if (d > today) return { error: "Date vaccinated cannot be in the future." };
+      out.lastVaccinationDate = d;
+    }
+  }
+  if (has("nextVaccinationDue")) {
+    const raw = String(b.nextVaccinationDue || "").trim();
+    if (!raw) out.nextVaccinationDue = null;
+    else {
+      const d = parseLocalDateString(raw);
+      if (!d) return { error: "Next vaccination date is not a valid date." };
+      out.nextVaccinationDue = d;
+    }
+  }
+  if (out.lastVaccinationDate && out.nextVaccinationDue && out.nextVaccinationDue < out.lastVaccinationDate) {
+    return { error: "The next vaccination date cannot be before the date vaccinated." };
+  }
   if (has("ownerContact")) out.ownerContact = sanitizePlainTextField(b.ownerContact, 30);
   if (has("ownerAddress")) out.ownerAddress = sanitizePlainTextField(b.ownerAddress, 250);
 
@@ -8626,7 +9497,7 @@ async function parseAnimalBody(body, { partial = false } = {}) {
     if (flag === null) return { error: "Vaccinated must be Yes or No." };
     out.vaccinated = flag;
   } else if (!partial) {
-    out.vaccinated = false;
+    out.vaccinated = Boolean(out.lastVaccinationDate);
   }
 
   // Owner link to a confirmed resident (optional).
@@ -8920,8 +9791,15 @@ function parsePetSurveyAnswers(b) {
     if (species === "Other" && !speciesOther) return { error: `Pet ${n}: please say what kind of pet it is.` };
     const vaccinated = parseVaccinatedFlag(p.vaccinated);
     if (vaccinated === null) return { error: `Pet ${n}: please say if it is vaccinated.` };
-    pets.push({ name, species, speciesOther, vaccinated });
+    let proofFileId = "";
+    if (vaccinated) {
+      proofFileId = String(p.proofFileId || "").trim();
+      if (!isValidId(proofFileId)) return { error: `Pet ${n}: please attach a photo of the vaccination card as proof.` };
+    }
+    pets.push({ name, species, speciesOther, vaccinated, proofFileId });
   }
+  const proofIds = pets.map((x) => x.proofFileId).filter(Boolean);
+  if (new Set(proofIds).size !== proofIds.length) return { error: "Each vaccinated pet needs its own proof photo." };
   return { value: { hasPets: true, pets } };
 }
 
@@ -8954,6 +9832,50 @@ function parseCustomSurveyAnswers(questions, rawAnswers) {
   return { value: answers };
 }
 
+/**
+ * Resident uploads a photo of a pet's vaccination card while answering the pet survey.
+ * Returns the file id, which the resident then sends with that pet in /respond. Multipart field "file".
+ */
+app.post(
+  "/resident/surveys/:id/proof",
+  residentSurveyProofLimiter,
+  async (req, res, next) => {
+    const auth = await requireResidentPortalUser(req, res);   // authenticate before buffering the upload
+    if (!auth) return;
+    req.proofAuth = auth;
+    next();
+  },
+  uploadMiddleware(CATEGORY.VACCINE_PROOF),
+  async (req, res) => {
+    const auth = req.proofAuth;
+    const id = String(req.params.id || "");
+    if (!isValidId(id)) return res.status(400).json({ ok: false, message: "Invalid survey." });
+    if (!req.file || !req.file.buffer || req.file.buffer.length === 0) {
+      return res.status(400).json({ ok: false, message: "Choose a photo of the vaccination card." });
+    }
+    const mime = sniffImageMimeFromBuffer(req.file.buffer);
+    if (!mime || mime === "image/gif") {
+      return res.status(400).json({ ok: false, message: "Unsupported image type. Please use a JPEG, PNG or WebP photo." });
+    }
+    try {
+      const survey = await Survey.findById(id).lean();
+      if (!survey || !survey.isActive || survey.kind !== "pets") {
+        return res.status(404).json({ ok: false, message: "This survey is no longer available." });
+      }
+      if (await SurveyResponse.exists({ surveyId: id, residentUserId: auth.residentUserId })) {
+        return res.status(409).json({ ok: false, message: "You have already answered this survey." });
+      }
+      const fileId = await storeFile(
+        { originalname: "vaccination-proof", mimetype: mime, buffer: req.file.buffer },
+        { category: CATEGORY.VACCINE_PROOF, uploadedBy: String(auth.residentUserId) }
+      );
+      return res.status(201).json({ ok: true, fileId });
+    } catch (error) {
+      return res.status(500).json({ ok: false, message: "Unable to upload the photo. Please try again." });
+    }
+  }
+);
+
 app.post("/resident/surveys/:id/respond", residentSurveyLimiter, async (req, res) => {
   const auth = await requireResidentPortalUser(req, res);
   if (!auth) return;
@@ -8970,6 +9892,20 @@ app.post("/resident/surveys/:id/respond", residentSurveyLimiter, async (req, res
       ? parsePetSurveyAnswers(b)
       : parseCustomSurveyAnswers(Array.isArray(survey.questions) ? survey.questions : [], b.answers);
     if (parsed.error) return res.status(400).json({ ok: false, message: parsed.error });
+
+    if (survey.kind === "pets" && parsed.value.hasPets) {
+      // Every proof must be a file this resident uploaded for a vaccination card (not someone else's file).
+      const proofIds = parsed.value.pets.map((x) => x.proofFileId).filter(Boolean);
+      if (proofIds.length) {
+        const { rows } = await pool.query(
+          "SELECT id::text AS id FROM files WHERE id = ANY($1::uuid[]) AND category = $2 AND uploaded_by = $3",
+          [proofIds, CATEGORY.VACCINE_PROOF, String(auth.residentUserId)]
+        );
+        if (rows.length !== proofIds.length) {
+          return res.status(400).json({ ok: false, message: "A proof photo could not be found. Please attach the vaccination card photo again." });
+        }
+      }
+    }
 
     if (await SurveyResponse.exists({ surveyId: id, residentUserId: auth.residentUserId })) {
       return res.status(409).json({ ok: false, message: "You have already answered this survey." });
@@ -8994,8 +9930,13 @@ app.post("/resident/surveys/:id/respond", residentSurveyLimiter, async (req, res
         const ownerAddress = [owner?.residentProfile?.purok, owner?.residentProfile?.address].filter(Boolean).join(", ");
         for (const pet of parsed.value.pets) {
           // eslint-disable-next-line no-await-in-loop
+          const { proofFileId, ...petFields } = pet;
           await AnimalRecord.create({
-            ...pet,
+            ...petFields,
+            // "Vaccinated" from a resident is only a claim: it stays unvaccinated until staff approve the proof.
+            vaccinated: false,
+            vaccinationProofFileId: proofFileId || null,
+            proofStatus: pet.vaccinated ? "pending" : "none",
             animalCode: await generateAnimalCode(),
             ownerUserId: auth.residentUserId,
             ownerResidentId: owner?.residentId || "",
@@ -9057,13 +9998,15 @@ app.get("/staff/animals/export", async (req, res) => {
       .limit(5000)
       .lean();
     const today = todayPH();
-    const header = ["PET CODE", "PET NAME", "SPECIES", "OWNER", "OWNER CONTACT", "OWNER ADDRESS", "VACCINATED"];
+    const header = ["PET CODE", "PET NAME", "SPECIES", "BREED", "COLOR", "SEX", "BIRTH DATE", "OWNER", "OWNER CONTACT", "OWNER ADDRESS", "VACCINATED", "VACCINE", "DATE VACCINATED", "NEXT DUE"];
     const lines = [header.map(csvCell).join(",")];
     for (const row of rows) {
       const a = normalizeAnimalRow(row);
       lines.push([
         a.animalCode, a.name, a.species === "Other" ? a.speciesOther || "Other" : a.species,
-        a.ownerName, a.ownerContact, a.ownerAddress, a.vaccinated ? "Yes" : "No"
+        a.breed, a.color, a.sex, a.birthDate,
+        a.ownerName, a.ownerContact, a.ownerAddress, a.vaccinated ? "Yes" : "No",
+        a.vaccineName, a.lastVaccinationDate, a.nextVaccinationDue
       ].map(csvCell).join(","));
     }
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
@@ -9091,7 +10034,8 @@ app.get("/staff/animals", async (req, res) => {
       .lean();
     const animals = rows.map((r) => normalizeAnimalRow(r));
     const vaccinated = animals.filter((a) => a.vaccinated).length;
-    const stats = { total: animals.length, vaccinated, notVaccinated: animals.length - vaccinated };
+    const pendingApproval = animals.filter((a) => !a.vaccinated && a.proofStatus === "pending").length;
+    const stats = { total: animals.length, vaccinated, pendingApproval, notVaccinated: animals.length - vaccinated - pendingApproval };
     return res.json({ ok: true, animals, stats, today: todayPH() });
   } catch (error) {
     return res.status(500).json({ ok: false, message: "Unable to load animal records.", detail: error.message });
@@ -9149,6 +10093,14 @@ app.patch("/staff/animals/:id", async (req, res) => {
   if (!Object.keys(parsed.value).length) return res.status(400).json({ ok: false, message: "Nothing to update." });
 
   try {
+    if (parsed.value.vaccinated === true) {
+      const before = await AnimalRecord.findOne({ _id: id, archivedAt: null }).select("proofStatus").lean();
+      if (before && before.proofStatus === "pending") {
+        parsed.value.proofStatus = "approved";
+        parsed.value.proofReviewedBy = auth.profile.email || "";
+        parsed.value.proofReviewedAt = new Date();
+      }
+    }
     const row = await AnimalRecord.findOneAndUpdate({ _id: id, archivedAt: null }, { $set: parsed.value }, { new: true }).lean();
     if (!row) return res.status(404).json({ ok: false, message: "Animal record not found (or archived)." });
     const animal = normalizeAnimalRow(row);
@@ -9161,6 +10113,205 @@ app.patch("/staff/animals/:id", async (req, res) => {
     return res.json({ ok: true, animal });
   } catch (error) {
     return res.status(500).json({ ok: false, message: "Unable to update the animal record.", detail: error.message });
+  }
+});
+
+/** Staff uploads (or replaces) a pet's photo. Multipart field "file" (JPEG, PNG or WebP, max 5MB). */
+app.post(
+  "/staff/animals/:id/photo",
+  adminStaffCreateLimiter,
+  async (req, res, next) => {
+    const auth = await requireStaffPortalUser(req, res);   // authenticate before buffering the upload
+    if (!auth) return;
+    req.petAuth = auth;
+    next();
+  },
+  uploadMiddleware(CATEGORY.ANIMAL_PHOTO),
+  async (req, res) => {
+    const auth = req.petAuth;
+    const id = String(req.params.id || "");
+    if (!isValidId(id)) return res.status(400).json({ ok: false, message: "Invalid animal id." });
+    if (!req.file || !req.file.buffer || req.file.buffer.length === 0) {
+      return res.status(400).json({ ok: false, message: "Choose a photo to upload." });
+    }
+    const mime = sniffImageMimeFromBuffer(req.file.buffer);
+    if (!mime || mime === "image/gif") {
+      return res.status(400).json({ ok: false, message: "Unsupported image type. Use JPEG, PNG or WebP." });
+    }
+    let current;
+    try {
+      current = await AnimalRecord.findOne({ _id: id, archivedAt: null }).select("photoFileId animalCode name").lean();
+    } catch (error) {
+      return res.status(500).json({ ok: false, message: "Unable to save the photo.", detail: error.message });
+    }
+    if (!current) return res.status(404).json({ ok: false, message: "Animal record not found (or archived)." });
+    let newFileId;
+    try {
+      newFileId = await storeFile(
+        { originalname: "pet-photo", mimetype: mime, buffer: req.file.buffer },
+        { category: CATEGORY.ANIMAL_PHOTO, uploadedBy: auth.authUserId || null }
+      );
+      await AnimalRecord.findByIdAndUpdate(id, { $set: { photoFileId: newFileId } });
+    } catch (error) {
+      if (newFileId) await deleteFile(newFileId);
+      return res.status(500).json({ ok: false, message: "Unable to save the photo.", detail: error.message });
+    }
+    if (current.photoFileId) await deleteFile(current.photoFileId);
+    void insertPortalAuditEvent({
+      action: "Updated Record",
+      description: `Updated the photo of pet record ${current.animalCode} (${current.name}).`,
+      profile: auth.profile,
+      metadata: { entity: "animal_record", animalId: id, animalCode: current.animalCode, photo: true }
+    });
+    return res.json({ ok: true, photoFileId: newFileId, photoUrl: `/files/${newFileId}` });
+  }
+);
+
+app.delete("/staff/animals/:id/photo", adminStaffCreateLimiter, async (req, res) => {
+  const auth = await requireStaffPortalUser(req, res);
+  if (!auth) return;
+  const id = String(req.params.id || "");
+  if (!isValidId(id)) return res.status(400).json({ ok: false, message: "Invalid animal id." });
+  try {
+    const current = await AnimalRecord.findOne({ _id: id, archivedAt: null }).select("photoFileId").lean();
+    if (!current) return res.status(404).json({ ok: false, message: "Animal record not found (or archived)." });
+    await AnimalRecord.findByIdAndUpdate(id, { $set: { photoFileId: null } });
+    if (current.photoFileId) await deleteFile(current.photoFileId);
+    return res.json({ ok: true });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "Unable to remove the photo.", detail: error.message });
+  }
+});
+
+/**
+ * Staff attach (or replace) the proof of vaccination of a pet: a photo of the vaccination card.
+ * Multipart field "file" (JPEG, PNG or WebP). This is separate from the pet's own photo.
+ * A proof the staff attach is treated as already checked, unless a resident's proof is still waiting for a decision.
+ */
+app.post(
+  "/staff/animals/:id/proof-file",
+  adminStaffCreateLimiter,
+  async (req, res, next) => {
+    const auth = await requireStaffPortalUser(req, res);   // authenticate before buffering the upload
+    if (!auth) return;
+    req.petAuth = auth;
+    next();
+  },
+  uploadMiddleware(CATEGORY.VACCINE_PROOF),
+  async (req, res) => {
+    const auth = req.petAuth;
+    const id = String(req.params.id || "");
+    if (!isValidId(id)) return res.status(400).json({ ok: false, message: "Invalid animal id." });
+    if (!req.file || !req.file.buffer || req.file.buffer.length === 0) {
+      return res.status(400).json({ ok: false, message: "Choose a photo of the vaccination card." });
+    }
+    const mime = sniffImageMimeFromBuffer(req.file.buffer);
+    if (!mime || mime === "image/gif") {
+      return res.status(400).json({ ok: false, message: "Unsupported image type. Use JPEG, PNG or WebP." });
+    }
+    let current;
+    try {
+      current = await AnimalRecord.findOne({ _id: id, archivedAt: null }).select("vaccinationProofFileId proofStatus animalCode name").lean();
+    } catch (error) {
+      return res.status(500).json({ ok: false, message: "Unable to save the proof.", detail: error.message });
+    }
+    if (!current) return res.status(404).json({ ok: false, message: "Animal record not found (or archived)." });
+    let newFileId;
+    let row;
+    try {
+      newFileId = await storeFile(
+        { originalname: "vaccination-proof", mimetype: mime, buffer: req.file.buffer },
+        { category: CATEGORY.VACCINE_PROOF, uploadedBy: auth.authUserId || null }
+      );
+      const set = { vaccinationProofFileId: newFileId };
+      if ((current.proofStatus || "none") !== "pending") {
+        Object.assign(set, { proofStatus: "approved", proofReviewedBy: auth.profile.email || "", proofReviewedAt: new Date(), proofRejectReason: "" });
+      }
+      row = await AnimalRecord.findOneAndUpdate({ _id: id, archivedAt: null }, { $set: set }, { new: true }).lean();
+      if (!row) throw new Error("Animal record not found (or archived).");
+    } catch (error) {
+      if (newFileId) await deleteFile(newFileId);
+      return res.status(500).json({ ok: false, message: "Unable to save the proof.", detail: error.message });
+    }
+    if (current.vaccinationProofFileId) await deleteFile(current.vaccinationProofFileId);
+    void insertPortalAuditEvent({
+      action: "Updated Record",
+      description: `Attached the vaccination proof of pet record ${current.animalCode} (${current.name}).`,
+      profile: auth.profile,
+      metadata: { entity: "animal_record", animalId: id, animalCode: current.animalCode, proofFile: true }
+    });
+    return res.json({ ok: true, animal: normalizeAnimalRow(row) });
+  }
+);
+
+app.delete("/staff/animals/:id/proof-file", adminStaffCreateLimiter, async (req, res) => {
+  const auth = await requireStaffPortalUser(req, res);
+  if (!auth) return;
+  const id = String(req.params.id || "");
+  if (!isValidId(id)) return res.status(400).json({ ok: false, message: "Invalid animal id." });
+  try {
+    const current = await AnimalRecord.findOne({ _id: id, archivedAt: null }).select("vaccinationProofFileId animalCode name").lean();
+    if (!current) return res.status(404).json({ ok: false, message: "Animal record not found (or archived)." });
+    const row = await AnimalRecord.findOneAndUpdate(
+      { _id: id, archivedAt: null },
+      { $set: { vaccinationProofFileId: null, proofStatus: "none", proofRejectReason: "" } },
+      { new: true }
+    ).lean();
+    if (current.vaccinationProofFileId) await deleteFile(current.vaccinationProofFileId);
+    void insertPortalAuditEvent({
+      action: "Updated Record",
+      description: `Removed the vaccination proof of pet record ${current.animalCode} (${current.name}).`,
+      profile: auth.profile,
+      metadata: { entity: "animal_record", animalId: id, animalCode: current.animalCode, proofFile: false }
+    });
+    return res.json({ ok: true, animal: normalizeAnimalRow(row) });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "Unable to remove the proof.", detail: error.message });
+  }
+});
+
+/**
+ * Staff decide on the proof of vaccination a resident sent in the pet survey.
+ *   POST /staff/animals/:id/proof/approve  -> the pet becomes "vaccinated"
+ *       (optional body: vaccineName, lastVaccinationDate, nextVaccinationDue, read from the card)
+ *   POST /staff/animals/:id/proof/reject   -> stays not vaccinated (body: reason, optional)
+ */
+app.post("/staff/animals/:id/proof/:decision", adminStaffCreateLimiter, async (req, res) => {
+  const auth = await requireStaffPortalUser(req, res);
+  if (!auth) return;
+  const id = String(req.params.id || "");
+  const decision = String(req.params.decision || "");
+  if (!isValidId(id)) return res.status(400).json({ ok: false, message: "Invalid animal id." });
+  if (decision !== "approve" && decision !== "reject") return res.status(404).json({ ok: false, message: "Not found." });
+
+  try {
+    const current = await AnimalRecord.findOne({ _id: id, archivedAt: null }).lean();
+    if (!current) return res.status(404).json({ ok: false, message: "Animal record not found (or archived)." });
+    if ((current.proofStatus || "none") !== "pending") {
+      return res.status(409).json({ ok: false, message: "This pet has no proof waiting for approval." });
+    }
+    const set = { proofReviewedBy: auth.profile.email || "", proofReviewedAt: new Date() };
+    if (decision === "approve") {
+      const details = await parseAnimalBody(
+        { vaccineName: req.body?.vaccineName, lastVaccinationDate: req.body?.lastVaccinationDate, nextVaccinationDue: req.body?.nextVaccinationDue },
+        { partial: true }
+      );
+      if (details.error) return res.status(400).json({ ok: false, message: details.error });
+      Object.assign(set, details.value, { vaccinated: true, proofStatus: "approved", proofRejectReason: "" });
+    } else {
+      Object.assign(set, { vaccinated: false, proofStatus: "rejected", proofRejectReason: sanitizePlainTextField(req.body?.reason, 250) });
+    }
+    const row = await AnimalRecord.findOneAndUpdate({ _id: id, archivedAt: null }, { $set: set }, { new: true }).lean();
+    const animal = normalizeAnimalRow(row);
+    void insertPortalAuditEvent({
+      action: "Updated Record",
+      description: `${decision === "approve" ? "Approved" : "Rejected"} the vaccination proof of pet record ${animal.animalCode} (${animal.name}), owned by ${animal.ownerName}.`,
+      profile: auth.profile,
+      metadata: { entity: "animal_record", animalId: animal.id, animalCode: animal.animalCode, proofDecision: decision }
+    });
+    return res.json({ ok: true, animal });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "Unable to save the decision.", detail: error.message });
   }
 });
 
@@ -9274,6 +10425,9 @@ connectPg()
           ? `http://127.0.0.1:${addr.port} (bound ${addr.address})`
           : `http://localhost:${port}`;
       console.log(`Backend running on ${where}`);
+      // Publish scheduled announcements when their time comes (also catches any that came due while the server was off).
+      void processDueAnnouncements();
+      setInterval(() => void processDueAnnouncements(), 30 * 1000).unref();
       console.log("[backend] Leave this terminal open while developing. Press Ctrl+C to stop.");
     });
   })
