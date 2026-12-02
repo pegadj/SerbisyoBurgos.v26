@@ -85,7 +85,7 @@ const ServiceCatalog = defineModel({
   name: 'ServiceCatalog',
   table: 'service_catalog',
   fields: {
-    serviceName: 'text', requiredDocuments: S, processingTime: 'text', validity: S, status: 'text',
+    serviceName: 'text', requiredDocuments: S, processingTime: 'text', validity: S, purposes: 'texts', status: 'text',
     templateHtml: S, templateFileName: S, templateUpdatedAt: 'ts',
     archivedAt: 'ts', createdAt: 'ts', updatedAt: 'ts',
   },

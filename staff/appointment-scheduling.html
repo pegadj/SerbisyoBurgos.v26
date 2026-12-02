@@ -432,134 +432,17 @@
             <input type="date" id="scheduleDateInput">
         </div>
 
-        <div class="section-header">
-            <h2 style="font-size: 1.1rem; color: var(--text-muted);">Morning Slots (Appointments &amp; Request Pickups) · 8:00 AM – 12:00 NN</h2>
+        <p id="slotsLoadMsg" style="font-size:0.9rem;color:var(--text-muted);margin:0.5rem 0 1rem;">Loading time slots…</p>
+
+        <div class="section-header" id="morningHeader" hidden>
+            <h2 id="morningHeading" style="font-size: 1.1rem; color: var(--text-muted);"></h2>
         </div>
-        <div class="slot-grid">
-            <div class="slot-card">
-                <span class="slot-time">08:00 AM - 09:00 AM</span>
-                <span class="slot-label">Phase 1</span>
-                <div class="progress-container"><div id="bar-0800" class="progress-bar" style="width: 0%"></div></div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 10px;">
-                    <span id="text-0800">0 / 10 slots filled</span>
-                    <span id="pill-0800" class="status-pill status-open">Open</span>
-                </div>
-                <div class="capacity-controls">
-                    <span>Limit capacity to:</span>
-                    <input type="number" class="cap-input" value="10" onchange="updateLimit('0800', this.value)">
-                </div>
-                <button type="button" class="slot-toggle do-close" id="toggle-0800" onclick="toggleSlot('0800')">Close slot</button>
-            </div>
+        <div class="slot-grid" id="morningGrid"></div>
 
-            <div class="slot-card">
-                <span class="slot-time">09:00 AM - 10:00 AM</span>
-                <span class="slot-label">Phase 2</span>
-                <div class="progress-container"><div id="bar-0900" class="progress-bar" style="width: 0%"></div></div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 10px;">
-                    <span id="text-0900">0 / 10 slots filled</span>
-                    <span id="pill-0900" class="status-pill status-open">Open</span>
-                </div>
-                <div class="capacity-controls">
-                    <span>Limit capacity to:</span>
-                    <input type="number" class="cap-input" value="10" onchange="updateLimit('0900', this.value)">
-                </div>
-                <button type="button" class="slot-toggle do-close" id="toggle-0900" onclick="toggleSlot('0900')">Close slot</button>
-            </div>
-
-            <div class="slot-card">
-                <span class="slot-time">10:00 AM - 11:00 AM</span>
-                <span class="slot-label">Phase 3</span>
-                <div class="progress-container"><div id="bar-1000" class="progress-bar" style="width: 0%"></div></div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 10px;">
-                    <span id="text-1000">0 / 10 slots filled</span>
-                    <span id="pill-1000" class="status-pill status-open">Open</span>
-                </div>
-                <div class="capacity-controls">
-                    <span>Limit capacity to:</span>
-                    <input type="number" class="cap-input" value="10" onchange="updateLimit('1000', this.value)">
-                </div>
-                <button type="button" class="slot-toggle do-close" id="toggle-1000" onclick="toggleSlot('1000')">Close slot</button>
-            </div>
-
-            <div class="slot-card">
-                <span class="slot-time">11:00 AM - 12:00 PM</span>
-                <span class="slot-label">Phase 4</span>
-                <div class="progress-container"><div id="bar-1100" class="progress-bar" style="width: 0%"></div></div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 10px;">
-                    <span id="text-1100">0 / 10 slots filled</span>
-                    <span id="pill-1100" class="status-pill status-open">Open</span>
-                </div>
-                <div class="capacity-controls">
-                    <span>Limit capacity to:</span>
-                    <input type="number" class="cap-input" value="10" onchange="updateLimit('1100', this.value)">
-                </div>
-                <button type="button" class="slot-toggle do-close" id="toggle-1100" onclick="toggleSlot('1100')">Close slot</button>
-            </div>
+        <div class="section-header" id="afternoonHeader" hidden>
+            <h2 id="afternoonHeading" style="font-size: 1.1rem; color: var(--text-muted);"></h2>
         </div>
-
-        <div class="section-header">
-            <h2 style="font-size: 1.1rem; color: var(--text-muted);">Afternoon Slots (Appointments &amp; Request Pickups) · 1:00 PM – 5:00 PM <span style="font-weight:400;">(lunch break 12:00 – 1:00 PM, no slots)</span></h2>
-        </div>
-        <div class="slot-grid">
-            <div class="slot-card">
-                <span class="slot-time">01:00 PM - 02:00 PM</span>
-                <span class="slot-label">Phase 5</span>
-                <div class="progress-container"><div id="bar-0100" class="progress-bar" style="width: 0%"></div></div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 10px;">
-                    <span id="text-0100">0 / 15 slots filled</span>
-                    <span id="pill-0100" class="status-pill status-open">Open</span>
-                </div>
-                <div class="capacity-controls">
-                    <span>Limit capacity to:</span>
-                    <input type="number" class="cap-input" value="15" onchange="updateLimit('0100', this.value)">
-                </div>
-                <button type="button" class="slot-toggle do-close" id="toggle-0100" onclick="toggleSlot('0100')">Close slot</button>
-            </div>
-
-            <div class="slot-card">
-                <span class="slot-time">02:00 PM - 03:00 PM</span>
-                <span class="slot-label">Phase 6</span>
-                <div class="progress-container"><div id="bar-0200" class="progress-bar" style="width: 0%"></div></div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 10px;">
-                    <span id="text-0200">0 / 15 slots filled</span>
-                    <span id="pill-0200" class="status-pill status-open">Open</span>
-                </div>
-                <div class="capacity-controls">
-                    <span>Limit capacity to:</span>
-                    <input type="number" class="cap-input" value="15" onchange="updateLimit('0200', this.value)">
-                </div>
-                <button type="button" class="slot-toggle do-close" id="toggle-0200" onclick="toggleSlot('0200')">Close slot</button>
-            </div>
-
-            <div class="slot-card">
-                <span class="slot-time">03:00 PM - 04:00 PM</span>
-                <span class="slot-label">Phase 7</span>
-                <div class="progress-container"><div id="bar-0300" class="progress-bar" style="width: 0%"></div></div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 10px;">
-                    <span id="text-0300">0 / 15 slots filled</span>
-                    <span id="pill-0300" class="status-pill status-open">Open</span>
-                </div>
-                <div class="capacity-controls">
-                    <span>Limit capacity to:</span>
-                    <input type="number" class="cap-input" value="15" onchange="updateLimit('0300', this.value)">
-                </div>
-                <button type="button" class="slot-toggle do-close" id="toggle-0300" onclick="toggleSlot('0300')">Close slot</button>
-            </div>
-
-            <div class="slot-card">
-                <span class="slot-time">04:00 PM - 05:00 PM</span>
-                <span class="slot-label">Phase 8</span>
-                <div class="progress-container"><div id="bar-0400" class="progress-bar" style="width: 0%"></div></div>
-                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 10px;">
-                    <span id="text-0400">0 / 15 slots filled</span>
-                    <span id="pill-0400" class="status-pill status-open">Open</span>
-                </div>
-                <div class="capacity-controls">
-                    <span>Limit capacity to:</span>
-                    <input type="number" class="cap-input" value="15" onchange="updateLimit('0400', this.value)">
-                </div>
-                <button type="button" class="slot-toggle do-close" id="toggle-0400" onclick="toggleSlot('0400')">Close slot</button>
-            </div>
+        <div class="slot-grid" id="afternoonGrid"></div>
         </div>
         </div>
     </main>
@@ -730,16 +613,7 @@
         let requestEventStream = null;
 
         // Slot capacity + ids are now backed by the API.
-        let slotMetaByCode = {
-            "0800": { slotId: null, capacity: 10 },
-            "0900": { slotId: 1, capacity: 10 },
-            "1000": { slotId: 2, capacity: 10 },
-            "1100": { slotId: 3, capacity: 10 },
-            "0100": { slotId: 4, capacity: 15 },
-            "0200": { slotId: null, capacity: 15 },
-            "0300": { slotId: 5, capacity: 15 },
-            "0400": { slotId: 6, capacity: 15 }
-        };
+        let slotMetaByCode = {};   // filled from GET /appointment-slots: the office's real time slots
         const scheduleDateInput = document.getElementById("scheduleDateInput");
         const scheduleDateMeta = document.getElementById("scheduleDateMeta");
         const today = new Date();
@@ -755,28 +629,80 @@
                 .trim();
         }
 
+        // "8:00 AM - 9:00 AM" / "01:00 PM - 02:00 PM" -> "0800" / "0100" (12-hour HHMM, same codes the server uses).
         function slotCodeFromTimeRange(timeRange) {
-            const normalized = normalizeSlotRangeText(timeRange);
-            if (!normalized) return null;
+            const m = normalizeSlotRangeText(timeRange).match(/(\d{1,2}):(\d{2})\s*(am|pm)?/);
+            if (!m) return null;
+            let h = parseInt(m[1], 10);
+            const min = parseInt(m[2], 10);
+            if (!Number.isInteger(h) || h < 1 || h > 12 || min > 59) return null;
+            if (m[3] === "pm") { if (h !== 12) h += 12; }
+            else if (m[3] === "am") { if (h === 12) h = 0; }
+            else if (h >= 1 && h <= 7) h += 12;
+            const h12 = h % 12 === 0 ? 12 : h % 12;
+            return String(h12).padStart(2, "0") + String(min).padStart(2, "0");
+        }
 
-            // Accept common variants with/without leading zero and known legacy options.
-            const slotPatterns = [
-                { code: "0800", patterns: ["8:00 am - 9:00 am", "08:00 am - 09:00 am", "8:00 am - 09:00 am", "08:00 am - 9:00 am"] },
-                { code: "0900", patterns: ["9:00 am - 10:00 am", "09:00 am - 10:00 am"] },
-                { code: "1000", patterns: ["10:00 am - 11:00 am"] },
-                { code: "1100", patterns: ["11:00 am - 12:00 pm", "11:00 am - 12:00 nn", "11:00 am - 12:00"] },
-                { code: "0100", patterns: ["1:00 pm - 2:00 pm", "01:00 pm - 02:00 pm"] },
-                { code: "0200", patterns: ["2:00 pm - 3:00 pm", "02:00 pm - 03:00 pm", "2:00 pm - 03:00 pm", "02:00 pm - 3:00 pm"] },
-                { code: "0300", patterns: ["3:00 pm - 4:00 pm", "03:00 pm - 04:00 pm", "3:00 pm - 04:00 pm", "03:00 pm - 4:00 pm"] },
-                { code: "0400", patterns: ["4:00 pm - 5:00 pm", "04:00 pm - 05:00 pm"] }
-            ];
-
-            for (const slot of slotPatterns) {
-                if (slot.patterns.some((pattern) => normalized.includes(pattern))) {
-                    return slot.code;
-                }
-            }
-            return null;
+        // ---- slot cards: built from the slots the server returns (nothing about the hours is written into this page) ----
+        function slotStartFromMeta(meta) {
+            const m = String(meta?.label || "").match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+            if (!m) return 0;
+            let h = parseInt(m[1], 10);
+            const ap = (m[3] || "").toUpperCase();
+            if (ap === "PM" && h !== 12) h += 12;
+            if (ap === "AM" && h === 12) h = 0;
+            return h * 60 + parseInt(m[2], 10);
+        }
+        function clockOf(label, which) {   // "08:00 AM - 09:00 AM" -> "8:00 AM" (start) / "9:00 AM" (end)
+            const t = (String(label || "").split(/\s*[-–—]\s*/)[which === "end" ? 1 : 0] || "").trim().replace(/^0/, "");
+            return which === "end" && t === "12:00 PM" ? "12:00 NN" : t;
+        }
+        let renderedSlotSignature = "";
+        function makeSlotCard(code, meta) {
+            const card = document.createElement("div");
+            card.className = "slot-card";
+            const time = document.createElement("span"); time.className = "slot-time"; time.textContent = meta.label || code;
+            const phase = document.createElement("span"); phase.className = "slot-label"; phase.textContent = meta.phaseLabel || "";
+            const track = document.createElement("div"); track.className = "progress-container";
+            const bar = document.createElement("div"); bar.id = `bar-${code}`; bar.className = "progress-bar"; bar.style.width = "0%";
+            track.appendChild(bar);
+            const row = document.createElement("div");
+            row.style.cssText = "display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 10px;";
+            const text = document.createElement("span"); text.id = `text-${code}`; text.textContent = `0 / ${meta.capacity || "—"} slots filled`;
+            const pill = document.createElement("span"); pill.id = `pill-${code}`; pill.className = "status-pill status-open"; pill.textContent = "Open";
+            row.append(text, pill);
+            const cap = document.createElement("div"); cap.className = "capacity-controls";
+            const capLabel = document.createElement("span"); capLabel.textContent = "Limit capacity to:";
+            const capInput = document.createElement("input"); capInput.type = "number"; capInput.className = "cap-input"; capInput.value = String(meta.capacity || "");
+            capInput.addEventListener("change", () => updateLimit(code, capInput.value));
+            cap.append(capLabel, capInput);
+            const toggle = document.createElement("button"); toggle.type = "button"; toggle.className = "slot-toggle do-close"; toggle.id = `toggle-${code}`; toggle.textContent = "Close slot";
+            toggle.addEventListener("click", () => toggleSlot(code));
+            card.append(time, phase, track, row, cap, toggle);
+            return card;
+        }
+        function renderSlotCards() {
+            const entries = Object.entries(slotMetaByCode).sort((x, y) => slotStartFromMeta(x[1]) - slotStartFromMeta(y[1]));
+            const signature = entries.map(([c, m]) => `${c}|${m.label}|${m.phaseLabel}`).join(";");
+            if (signature === renderedSlotSignature) return;   // same slots: leave the cards (and anything being typed) alone
+            renderedSlotSignature = signature;
+            const morning = entries.filter(([, m]) => slotStartFromMeta(m) < 12 * 60);
+            const afternoon = entries.filter(([, m]) => slotStartFromMeta(m) >= 12 * 60);
+            const fill = (gridId, headerId, headingId, list, title, extra) => {
+                const grid = document.getElementById(gridId); grid.textContent = "";
+                document.getElementById(headerId).hidden = !list.length;
+                if (!list.length) return;
+                list.forEach(([code, meta]) => grid.appendChild(makeSlotCard(code, meta)));
+                document.getElementById(headingId).textContent =
+                    `${title} (Appointments & Request Pickups) · ${clockOf(list[0][1].label, "start")} – ${clockOf(list[list.length - 1][1].label, "end")}${extra || ""}`;
+            };
+            const lunch = morning.length && afternoon.length
+                ? ` (lunch break ${clockOf(morning[morning.length - 1][1].label, "end").replace("12:00 NN", "12:00")} – ${clockOf(afternoon[0][1].label, "start")}, no bookings)` : "";
+            fill("morningGrid", "morningHeader", "morningHeading", morning, "Morning Slots");
+            fill("afternoonGrid", "afternoonHeader", "afternoonHeading", afternoon, "Afternoon Slots", lunch);
+            const msg = document.getElementById("slotsLoadMsg");
+            msg.hidden = entries.length > 0;
+            if (!entries.length) msg.textContent = "No time slots are set up yet. Set the service hours in Portal Configuration.";
         }
 
         function updateScheduleDateMeta() {
@@ -817,18 +743,24 @@
                 });
                 const slotResult = await slotResponse.json();
                 if (slotResponse.ok && slotResult?.ok && Array.isArray(slotResult.slots)) {
-                    const nextMetaByCode = { ...slotMetaByCode };
+                    const nextMetaByCode = {};
                     slotResult.slots.forEach((slot) => {
                         const code = String(slot?.code || "");
                         if (!code) return;
                         nextMetaByCode[code] = {
                             slotId: String(slot.id),
+                            label: String(slot.label || ""),
+                            phaseLabel: String(slot.phaseLabel || ""),
                             capacity: Number(slot.capacity) || 0,
                             isClosed: Boolean(slot.isClosed),
                             closedReason: slot.closedReason || null
                         };
                     });
                     slotMetaByCode = nextMetaByCode;
+                    renderSlotCards();
+                } else {
+                    const msg = document.getElementById("slotsLoadMsg");
+                    msg.hidden = false; msg.textContent = "Unable to load the time slots. Please refresh the page.";
                 }
 
                 const [appointmentResponse, requestResponse] = await Promise.all([

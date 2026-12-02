@@ -1264,7 +1264,9 @@ async function populateResidentNameField() {
         async function loadPurposeOptions() {
             const sel = document.getElementById("reqPurposeSel");
             if (!sel) return;
-            const kind = purposeKindForCurrentService();
+            const svc = serviceCatalogCache.find((x) => String(x.name || "").trim() === (document.getElementById("reqType")?.value || ""));
+            const ownPurposes = Array.isArray(svc?.purposes) ? svc.purposes.filter(Boolean) : [];
+            const kind = ownPurposes.length ? "service:" + svc.id + ":" + ownPurposes.join("|") : purposeKindForCurrentService();
             if (purposeListKind === kind) return;
             const seq = ++purposeLoadSeq;
             const previous = document.getElementById("reqPurpose")?.value || "";   // keep the choice if the new list has it too
@@ -1273,7 +1275,10 @@ async function populateResidentNameField() {
                     labels.map((l) => `<option value="${escapeHtmlText(l)}">${escapeHtmlText(l)}</option>`).join("");
             };
             let labels;
-            try {
+            if (ownPurposes.length) {
+                // this service has its own purposes (set by staff in Service Management); "Others" is always offered last
+                labels = [...ownPurposes, PURPOSE_OTHER];
+            } else try {
                 const response = await residentApiFetch(`${API_BASE_URL}/reason-options/${kind}`);
                 const result = await response.json();
                 if (!response.ok || !result?.ok || !Array.isArray(result.options) || !result.options.length) throw new Error("bad response");
@@ -1350,6 +1355,8 @@ async function populateResidentNameField() {
                 }
                 const list = result.services.filter((s) => String(s.status) === "Active");
                 serviceCatalogCache = list;
+                purposeListKind = null;   // the catalog carries each service's own purposes: rebuild the dropdown
+                void loadPurposeOptions();
                 renderCertificateCards(list);
                 if (!list.length) {
                     sel.innerHTML =

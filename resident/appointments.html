@@ -421,18 +421,6 @@
                             <label class="form-label">Available Time Slots</label>
                             <select class="form-input" id="aptTime" name="slotId" required>
                                 <option value="" disabled selected>Select Time...</option>
-                                <optgroup label="Morning">
-                                    <option value="8">08:00 AM - 09:00 AM</option>
-                                    <option value="9">09:00 AM - 10:00 AM</option>
-                                    <option value="10">10:00 AM - 11:00 AM</option>
-                                    <option value="11">11:00 AM - 12:00 PM</option>
-                                </optgroup>
-                                <optgroup label="Afternoon">
-                                    <option value="1">01:00 PM - 02:00 PM</option>
-                                    <option value="2">02:00 PM - 03:00 PM</option>
-                                    <option value="3">03:00 PM - 04:00 PM</option>
-                                    <option value="4">04:00 PM - 05:00 PM</option>
-                                </optgroup>
                             </select>
                         </div>
                     </div>
@@ -906,8 +894,9 @@ function renderAppointments(appointments) {
                     throw new Error(result?.message || "Unable to load slots.");
                 }
 
-                // The server returns every slot across office hours (8 AM-12 NN, 1-5 PM) and never the 12-1 PM lunch break.
-                const morningCodes = new Set(["0800", "0900", "1000", "1100"]);
+                // The server returns the slots inside the barangay's service hours and never the lunch break.
+                // A slot is "Morning" when its label starts with an AM time, so this follows whatever hours are set.
+                const isMorningSlot = (slot) => /^\s*\d{1,2}:\d{2}\s*AM/i.test(String(slot?.label || ""));
                 const toOption = (slot) => {
                     // Closed = staff closed it, or its time has already passed. Full = no places left.
                     const unavailable = Boolean(slot.isClosed || slot.isFull);
@@ -915,8 +904,8 @@ function renderAppointments(appointments) {
                     const suffix = slot.isClosed ? " (Closed)" : slot.isFull ? " (Full)" : "";
                     return `<option value="${escapeHtmlText(slot.id)}" ${disabled}>${escapeHtmlText(slot.label || "Time")}${suffix}</option>`;
                 };
-                const morningOptions = result.slots.filter((s) => morningCodes.has(String(s?.code || ""))).map(toOption);
-                const afternoonOptions = result.slots.filter((s) => !morningCodes.has(String(s?.code || ""))).map(toOption);
+                const morningOptions = result.slots.filter(isMorningSlot).map(toOption);
+                const afternoonOptions = result.slots.filter((s) => !isMorningSlot(s)).map(toOption);
 
                 let groups = "";
                 if (morningOptions.length) groups += `<optgroup label="Morning">${morningOptions.join("")}</optgroup>`;

@@ -73,7 +73,7 @@ if (officials.length) {
   for (const o of officials) {
     if (/punong barangay|barangay captain|kapitan/i.test(o.position)) {
       add('Who is the Punong Barangay (barangay captain)? / Sino ang Punong Barangay (kapitan)?',
-        `The Punong Barangay of ${place} is ${o.name}.`,
+        `The ${o.position.trim()} of ${place} is ${o.name}.`,
         ['captain', 'kapitan', 'punong barangay', 'barangay captain', 'head', 'leader', 'pinuno', 'sino ang kapitan']);
     }
   }
