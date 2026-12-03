@@ -897,7 +897,7 @@ async function getAppointmentSlotCapacityForDate(slotId, dateISO) {
 
   if (!slot) return null;
   if (slot.isActive === false) return null;
-  if (!isSlotWithinServiceHours(slot)) return null;   // lunch break / outside 8-5
+  if (!isSlotWithinServiceHours(slot)) return null;   // lunch break / outside service hours
 
   const overrideCap = Number(override?.capacityLimit);
   if (Number.isInteger(overrideCap) && overrideCap > 0) return overrideCap;
@@ -950,32 +950,29 @@ async function countRequestsBySlotCode(dateISO) {
 /** Minutes before a slot starts when it stops accepting bookings (0 = closes when it starts). */
 const SLOT_BOOKING_CUTOFF_MINUTES = Math.max(0, Number.parseInt(process.env.SLOT_BOOKING_CUTOFF_MINUTES || "0", 10) || 0);
 
-/** Time-range text (as saved on service requests) -> slot code. Same variants the staff page understands. */
-const SLOT_LABEL_PATTERNS = [
-  { code: "0800", patterns: ["8:00 am - 9:00 am", "08:00 am - 09:00 am", "8:00 am - 09:00 am", "08:00 am - 9:00 am"] },
-  { code: "0900", patterns: ["9:00 am - 10:00 am", "09:00 am - 10:00 am"] },
-  { code: "1000", patterns: ["10:00 am - 11:00 am"] },
-  { code: "1100", patterns: ["11:00 am - 12:00 pm", "11:00 am - 12:00 nn", "11:00 am - 12:00"] },
-  { code: "0100", patterns: ["1:00 pm - 2:00 pm", "01:00 pm - 02:00 pm"] },
-  { code: "0200", patterns: ["2:00 pm - 3:00 pm", "02:00 pm - 03:00 pm", "2:00 pm - 03:00 pm", "02:00 pm - 3:00 pm"] },
-  { code: "0300", patterns: ["3:00 pm - 4:00 pm", "03:00 pm - 04:00 pm", "3:00 pm - 04:00 pm", "03:00 pm - 4:00 pm"] },
-  { code: "0400", patterns: ["4:00 pm - 5:00 pm", "04:00 pm - 05:00 pm"] }
-];
+/** Slot code for a clock time: 12-hour HHMM without AM/PM ("0800" = 8:00 AM, "0100" = 1:00 PM). */
+function slotCodeFromMinutes(minutes) {
+  const h24 = Math.floor(minutes / 60);
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return String(h12).padStart(2, "0") + String(minutes % 60).padStart(2, "0");
+}
 
+/**
+ * Time-range text (as saved on service requests, e.g. "8:00 AM - 9:00 AM" or "01:00 PM - 02:00 PM") -> slot code.
+ * Reads the START time, so it works for whatever slots the office has set up, not a fixed list.
+ */
 function slotCodeFromTimeLabel(label) {
-  const normalized = String(label || "")
-    .toLowerCase()
-    .replace(/[\u2013\u2014]/g, "-")
-    .replace(/\bnn\b/g, "pm")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!normalized) return null;
-  // "nn" was turned into "pm" above, so also try the original noon spelling.
-  const withNn = String(label || "").toLowerCase().replace(/[\u2013\u2014]/g, "-").replace(/\s+/g, " ").trim();
-  for (const entry of SLOT_LABEL_PATTERNS) {
-    if (entry.patterns.some((p) => normalized.includes(p) || withNn.includes(p))) return entry.code;
-  }
-  return null;
+  const text = String(label || "").toLowerCase().replace(/[\u2013\u2014]/g, "-");
+  const m = text.match(/(\d{1,2}):(\d{2})\s*(am|pm|nn)?/);
+  if (!m) return null;
+  let h = parseInt(m[1], 10);
+  const min = parseInt(m[2], 10);
+  if (!Number.isInteger(h) || h < 1 || h > 12 || min > 59) return null;
+  const ap = m[3] || "";
+  if (ap === "pm" || ap === "nn") { if (h !== 12) h += 12; }
+  else if (ap === "am") { if (h === 12) h = 0; }
+  else if (h >= 1 && h <= 7) h += 12;   // no AM/PM written: office hours, so 1-7 means afternoon
+  return slotCodeFromMinutes(h * 60 + min);
 }
 
 /** Current date (YYYY-MM-DD) and minutes since midnight in Philippine time. */
@@ -1006,48 +1003,122 @@ function slotStartMinutes(slot) {
 }
 
 // ---------------------------------------------------------------------------
-// Service hours: 8:00 AM - 5:00 PM, with a lunch break from 12:00 PM to 1:00 PM (no bookings).
+// Service hours. Set in Portal Configuration (saved in system_settings -> siteInfo.serviceHours) and loaded at
+// startup. The values below are only the starting point used until the barangay saves its own.
 // ---------------------------------------------------------------------------
-const SERVICE_OPEN_MINUTES = 8 * 60;      // 8:00 AM
-const SERVICE_CLOSE_MINUTES = 17 * 60;    // 5:00 PM
-const LUNCH_START_MINUTES = 12 * 60;      // 12:00 PM
-const LUNCH_END_MINUTES = 13 * 60;        // 1:00 PM
 const SLOT_LENGTH_MINUTES = 60;
+const SERVICE_HOURS = { open: 8 * 60, close: 17 * 60, lunchStart: 12 * 60, lunchEnd: 13 * 60 };   // minutes since midnight
 
-/** True when a slot sits inside service hours and does not overlap the 12:00-1:00 PM lunch break. */
+function minutesToHHMM(m) {
+  return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+}
+function hhmmToMinutes(value) {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value || "").trim());
+  return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
+}
+/** "8:00 AM" style, for messages. */
+function clockText(m) {
+  const h24 = Math.floor(m / 60);
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(m % 60).padStart(2, "0")} ${h24 < 12 ? "AM" : "PM"}`;
+}
+/** "08:00 AM" style, the way slot labels are written. */
+function clockLabel(m) {
+  const h24 = Math.floor(m / 60);
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${String(h12).padStart(2, "0")}:${String(m % 60).padStart(2, "0")} ${h24 < 12 ? "AM" : "PM"}`;
+}
+function hasLunchBreak() {
+  return SERVICE_HOURS.lunchEnd > SERVICE_HOURS.lunchStart;
+}
+function describeServiceHours() {
+  const base = `${clockText(SERVICE_HOURS.open)} to ${clockText(SERVICE_HOURS.close)}`;
+  return hasLunchBreak() ? `${base}, with lunch from ${clockText(SERVICE_HOURS.lunchStart)} to ${clockText(SERVICE_HOURS.lunchEnd)}` : base;
+}
+
+/** True when a slot sits inside service hours and does not overlap the lunch break. */
 function isSlotWithinServiceHours(slot) {
   const start = slotStartMinutes(slot);
   if (start === null) return false;
   const end = start + SLOT_LENGTH_MINUTES;
-  if (start < SERVICE_OPEN_MINUTES || end > SERVICE_CLOSE_MINUTES) return false;
-  if (start < LUNCH_END_MINUTES && end > LUNCH_START_MINUTES) return false;   // overlaps lunch
+  if (start < SERVICE_HOURS.open || end > SERVICE_HOURS.close) return false;
+  if (hasLunchBreak() && start < SERVICE_HOURS.lunchEnd && end > SERVICE_HOURS.lunchStart) return false;   // overlaps lunch
   return true;
 }
 
-/** The slots the office offers. Run at startup so existing databases get the 8 AM and 2 PM slots too. */
-const SERVICE_SLOT_DEFAULTS = [
-  { slotCode: "0800", label: "08:00 AM - 09:00 AM", phaseLabel: "Phase 1", isMorningPickupOnly: false, defaultCapacity: 10 },
-  { slotCode: "0900", label: "09:00 AM - 10:00 AM", phaseLabel: "Phase 2", isMorningPickupOnly: false, defaultCapacity: 10 },
-  { slotCode: "1000", label: "10:00 AM - 11:00 AM", phaseLabel: "Phase 3", isMorningPickupOnly: false, defaultCapacity: 10 },
-  { slotCode: "1100", label: "11:00 AM - 12:00 PM", phaseLabel: "Phase 4", isMorningPickupOnly: false, defaultCapacity: 10 },
-  { slotCode: "0100", label: "01:00 PM - 02:00 PM", phaseLabel: "Phase 5", isMorningPickupOnly: false, defaultCapacity: 15 },
-  { slotCode: "0200", label: "02:00 PM - 03:00 PM", phaseLabel: "Phase 6", isMorningPickupOnly: false, defaultCapacity: 15 },
-  { slotCode: "0300", label: "03:00 PM - 04:00 PM", phaseLabel: "Phase 7", isMorningPickupOnly: false, defaultCapacity: 15 },
-  { slotCode: "0400", label: "04:00 PM - 05:00 PM", phaseLabel: "Phase 8", isMorningPickupOnly: false, defaultCapacity: 15 }
-];
+/** Validates { open, close, lunchStart, lunchEnd } as "HH:MM" text. Returns { value } in minutes or { error }. */
+function parseServiceHoursInput(input) {
+  const open = hhmmToMinutes(input?.open);
+  const close = hhmmToMinutes(input?.close);
+  const lunchStart = hhmmToMinutes(input?.lunchStart);
+  const lunchEnd = hhmmToMinutes(input?.lunchEnd);
+  if ([open, close, lunchStart, lunchEnd].some((v) => v === null)) return { error: "Please fill in all four times." };
+  if (close - open < SLOT_LENGTH_MINUTES) return { error: "Closing time must be at least one hour after opening time." };
+  if (lunchEnd < lunchStart) return { error: "Lunch must end after it starts. Use the same time for both if there is no lunch break." };
+  if (lunchEnd > lunchStart && (lunchStart < open || lunchEnd > close)) return { error: "The lunch break must fall inside the service hours." };
+  return { value: { open, close, lunchStart, lunchEnd } };
+}
 
+async function loadServiceHoursFromDb() {
+  try {
+    const doc = await SystemSettings.findById(SINGLETON_ID).lean();
+    const saved = doc && doc.siteInfo && doc.siteInfo.serviceHours;
+    if (!saved) return;
+    const parsed = parseServiceHoursInput(saved);
+    if (parsed.value) Object.assign(SERVICE_HOURS, parsed.value);
+  } catch (error) {
+    console.error("[system_settings] service hours read:", error.message);
+  }
+}
+
+async function saveServiceHoursToDb(hours) {
+  try {
+    await SystemSettings.findByIdAndUpdate(
+      SINGLETON_ID,
+      { $set: { "siteInfo.serviceHours": {
+        open: minutesToHHMM(hours.open), close: minutesToHHMM(hours.close),
+        lunchStart: minutesToHHMM(hours.lunchStart), lunchEnd: minutesToHHMM(hours.lunchEnd)
+      } } },
+      { upsert: true, setDefaultsOnInsert: true }
+    );
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, detail: error.message };
+  }
+}
+
+/** The one-hour slots the office offers, worked out from the service hours (lunch hours are left out). */
+function buildServiceSlotDefs() {
+  const defs = [];
+  let phase = 1;
+  for (let start = SERVICE_HOURS.open; start + SLOT_LENGTH_MINUTES <= SERVICE_HOURS.close; start += SLOT_LENGTH_MINUTES) {
+    const end = start + SLOT_LENGTH_MINUTES;
+    if (hasLunchBreak() && start < SERVICE_HOURS.lunchEnd && end > SERVICE_HOURS.lunchStart) continue;
+    defs.push({
+      slotCode: slotCodeFromMinutes(start),
+      label: `${clockLabel(start)} - ${clockLabel(end)}`,
+      phaseLabel: `Phase ${phase}`,
+      isMorningPickupOnly: false,
+      defaultCapacity: start < 12 * 60 ? 10 : 15
+    });
+    phase += 1;
+  }
+  return defs;
+}
+
+/** Makes the appointment_slots table match the service hours: adds missing slots, switches off the ones outside. Run at startup and after hours change. */
 async function ensureServiceHourSlots() {
   try {
-    for (const def of SERVICE_SLOT_DEFAULTS) {
+    for (const def of buildServiceSlotDefs()) {
       const existing = await AppointmentSlot.findOne({ slotCode: def.slotCode }).lean();
       if (!existing) {
         await AppointmentSlot.create({ ...def, isActive: true });
         console.log(`[backend] Added appointment slot ${def.label}.`);
-      } else if (existing.phaseLabel !== def.phaseLabel) {
-        await AppointmentSlot.updateOne({ _id: existing._id }, { $set: { phaseLabel: def.phaseLabel, isMorningPickupOnly: false } });
+      } else if (existing.phaseLabel !== def.phaseLabel || existing.isActive === false) {
+        await AppointmentSlot.updateOne({ _id: existing._id }, { $set: { phaseLabel: def.phaseLabel, isMorningPickupOnly: false, isActive: true } });
       }
     }
-    // Anything outside 8-12 / 1-5 (e.g. a lunch-hour slot added by hand) is switched off.
+    // Anything outside the service hours or inside the lunch break (e.g. a slot added by hand) is switched off.
     const all = await AppointmentSlot.find({ isActive: true }).lean();
     for (const slot of all) {
       if (!isSlotWithinServiceHours(slot)) {
@@ -1096,7 +1167,7 @@ async function validateRequestTimeSlot(timeLabel, dateISO) {
   const code = slotCodeFromTimeLabel(timeLabel);
   const slot = code ? await AppointmentSlot.findOne({ slotCode: code, isActive: true }).lean() : null;
   if (!slot || !isSlotWithinServiceHours(slot)) {
-    return { ok: false, status: 400, message: "Selected time slot is unavailable. Service hours are 8:00 AM to 5:00 PM, with lunch from 12:00 PM to 1:00 PM." };
+    return { ok: false, status: 400, message: `Selected time slot is unavailable. Service hours are ${describeServiceHours()}.` };
   }
 
   const override = await AppointmentSlotOverride.findOne({ slotId: String(slot._id), overrideDate: dateISO }).lean();
@@ -1183,6 +1254,105 @@ function publishedAnnouncementFilter(extra = {}) {
   return { ...extra, isActive: true, archivedAt: null, $or: [{ publishAt: null }, { publishAt: { $lte: new Date() } }] };
 }
 
+/** Clean a list of purposes sent by staff: trimmed, unique, no "Others" (the form adds it itself), max 40 of 120 chars. */
+function sanitizePurposeList(raw) {
+  if (!Array.isArray(raw)) return null;
+  const seen = new Set();
+  const out = [];
+  for (const item of raw) {
+    const label = sanitizePlainTextField(item, 120);
+    const key = label.toLowerCase();
+    if (!label || key === "others" || seen.has(key)) continue;
+    seen.add(key);
+    out.push(label);
+    if (out.length >= 40) break;
+  }
+  return out;
+}
+
+/** The kinds of question a service's application form can ask. */
+const FORM_FIELD_TYPES = ["text", "number", "date", "choice", "yesno"];
+
+/** Cleans a service's application-form definition: [{ key, label, type, required, options?, hint?, min?, max? }]. */
+function cleanFormFields(input) {
+  if (!Array.isArray(input)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const raw of input.slice(0, 40)) {
+    const label = sanitizePlainTextField(raw && raw.label, 120);
+    const key = String((raw && raw.key) || label).trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
+    const type = raw && FORM_FIELD_TYPES.includes(raw.type) ? raw.type : "text";
+    if (!label || !key || seen.has(key)) continue;
+    const field = { key, label, type, required: Boolean(raw && raw.required === true) };
+    const hint = sanitizePlainTextField(raw && raw.hint, 200);
+    if (hint) field.hint = hint;
+    if (type === "choice") {
+      const options = [...new Set((Array.isArray(raw.options) ? raw.options : []).map((o) => sanitizePlainTextField(o, 60)).filter(Boolean))].slice(0, 20);
+      if (!options.length) continue;
+      field.options = options;
+    }
+    if (type === "number") {
+      if (Number.isFinite(Number(raw.min))) field.min = Number(raw.min);
+      if (Number.isFinite(Number(raw.max))) field.max = Number(raw.max);
+    }
+    seen.add(key);
+    out.push(field);
+  }
+  return out;
+}
+
+/**
+ * Checks what a resident answered against the service's form. Returns { value: [{ key, label, type, value }] } or { error }.
+ * The question text is saved with each answer, so the request still reads correctly if the form is edited later.
+ */
+function validateFormAnswers(fields, rawAnswers) {
+  const answers = rawAnswers && typeof rawAnswers === "object" && !Array.isArray(rawAnswers) ? rawAnswers : {};
+  const out = [];
+  for (const f of fields) {
+    const given = answers[f.key];
+    let v = given === undefined || given === null ? "" : String(given).trim();
+    if (!v) {
+      if (f.required) return { error: `Please fill in "${f.label}".` };
+      continue;
+    }
+    if (f.type === "number") {
+      const n = Number(v);
+      const min = Number.isFinite(f.min) ? f.min : 0;
+      const max = Number.isFinite(f.max) ? f.max : 1000000;
+      if (!/^\d{1,7}$/.test(v) || n < min || n > max) return { error: `"${f.label}" must be a whole number from ${min} to ${max}.` };
+      v = String(n);
+    } else if (f.type === "date") {
+      const d = parseLocalDateString(v);
+      if (!d) return { error: `Please enter a valid date for "${f.label}".` };
+      v = d;
+    } else if (f.type === "choice") {
+      if (!(f.options || []).includes(v)) return { error: `Please choose one of the listed answers for "${f.label}".` };
+    } else if (f.type === "yesno") {
+      if (!/^(yes|no)$/i.test(v)) return { error: `Please answer Yes or No for "${f.label}".` };
+      v = /^yes$/i.test(v) ? "Yes" : "No";
+    } else {
+      v = sanitizePlainTextField(v, 300);
+      if (!v && f.required) return { error: `Please fill in "${f.label}".` };
+    }
+    out.push({ key: f.key, label: f.label, type: f.type, value: v });
+  }
+  return { value: out };
+}
+
+/**
+ * Some services print a different certificate depending on the resident's purpose (e.g. "Barangay Certification":
+ * Residency, Good Moral, Lost ID...). Each purpose is an entry of extra_templates flagged purposeVariant, with its own
+ * questions (formFields) and its own wording (html).
+ */
+function purposeVariantsOf(row) {
+  return (Array.isArray(row && row.extraTemplates) ? row.extraTemplates : []).filter((x) => x && x.purposeVariant && x.name);
+}
+function findPurposeVariant(row, purpose) {
+  const want = String(purpose || "").trim().toLowerCase();
+  if (!want) return null;
+  return purposeVariantsOf(row).find((x) => String(x.name).trim().toLowerCase() === want) || null;
+}
+
 function normalizeServiceCatalogRow(row) {
   return {
     id: String(row._id),
@@ -1190,8 +1360,11 @@ function normalizeServiceCatalogRow(row) {
     requiredDocuments: row.requiredDocuments,
     processingTime: row.processingTime,
     validity: row.validity || "",
+    purposes: Array.isArray(row.purposes) ? row.purposes : [],
     status: row.status,
     hasTemplate: Boolean(row.templateHtml),
+    formFields: Array.isArray(row.formFields) ? row.formFields : [],
+    purposeForms: purposeVariantsOf(row).map((x) => ({ label: x.name, formFields: Array.isArray(x.formFields) ? x.formFields : [] })),
     templateFileName: row.templateFileName || "",
     templateUpdatedAt: row.templateUpdatedAt || null,
     archivedAt: row.archivedAt,
@@ -1201,6 +1374,20 @@ function normalizeServiceCatalogRow(row) {
 }
 
 /** A service the secretary uploaded a Word template for (matched by exact service name), or null. */
+/** "Service - Purpose" template name when the service prints a different certificate per purpose. */
+async function findPurposeTemplateName(serviceType, purpose) {
+  const want = String(serviceType || "").trim().toLowerCase();
+  if (!want) return null;
+  try {
+    const rows = await ServiceCatalog.find({ archivedAt: null }).lean();
+    const row = rows.find((r) => String(r.serviceName || "").trim().toLowerCase() === want);
+    const variant = row && findPurposeVariant(row, purpose);
+    return variant && variant.html ? `${row.serviceName} - ${variant.name}` : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
 async function findCustomTemplateForServiceType(serviceType) {
   const want = String(serviceType || "").trim().toLowerCase();
   if (!want) return null;
@@ -1261,13 +1448,15 @@ const SITE_INFO_DEFAULTS = Object.freeze({
   municipality: "San Marcelino",
   province: "Zambales",
   contactNumber: "09212611575",
+  contactEmail: "brgy.burgos1931@gmail.com",
+  secretaryName: "",
   officeHours: "Mon-Fri 8AM - 5PM",
   address: "353 National Highway, Barangay Burgos, Covered Court, San Marcelino, Zambales",
   signatoryName: "HON. LILIBETH C. BALLON",
   signatoryTitle: "Acting Punong Barangay"
 });
 const SITE_INFO_LIMITS = Object.freeze({
-  barangayName: 80, municipality: 80, province: 80, contactNumber: 40, officeHours: 120, address: 250, signatoryName: 120, signatoryTitle: 120
+  barangayName: 80, municipality: 80, province: 80, contactNumber: 40, contactEmail: 120, secretaryName: 120, officeHours: 120, address: 250, signatoryName: 120, signatoryTitle: 120
 });
 
 /** Keeps only known text fields, trims them and caps their length. Empty values fall back to the default. */
@@ -1459,6 +1648,7 @@ async function buildChatFactsBlock() {
     lines.push(`Barangay: ${info.barangayName}, ${info.municipality}, ${info.province}`);
     lines.push(`Office hours: ${info.officeHours}`);
     lines.push(`Contact number: ${info.contactNumber}`);
+    if (info.contactEmail) lines.push(`Contact email: ${info.contactEmail}`);
     lines.push(`Office address: ${info.address}`);
   } catch (_e) {
     /* settings unavailable: skip */
@@ -2061,6 +2251,7 @@ function normalizeRequestRow(row) {
     serviceType: row.serviceType,
     description: row.description ?? null,
     purpose: row.purpose ?? null,
+    formAnswers: Array.isArray(row.formAnswers) ? row.formAnswers : [],
     preferredDate: row.preferredDate,
     preferredTimeSlot: row.preferredTimeSlot,
     status: row.status,
@@ -4240,7 +4431,7 @@ app.post("/requests", async (req, res) => {
       archivedAt: null,
       status: "Active"
     })
-      .select("_id")
+      .select("_id formFields extraTemplates")
       .lean();
   } catch (error) {
     return res.status(500).json({
@@ -4254,6 +4445,22 @@ app.post("/requests", async (req, res) => {
       ok: false,
       message: "That service is not available for new requests. It may be inactive, under review, or removed."
     });
+  }
+  // Services with an application form (e.g. First Time Jobseeker): check the answers against the form.
+  let serviceFormFields = Array.isArray(catalogRow.formFields) ? catalogRow.formFields : [];
+  if (purposeVariantsOf(catalogRow).length) {
+    // This service prints a different certificate per purpose: the purpose must be one of them, and it brings its own questions.
+    const variant = findPurposeVariant(catalogRow, safePurpose);
+    if (!variant) {
+      return res.status(400).json({ ok: false, message: "Please choose one of the listed purposes for this certificate." });
+    }
+    serviceFormFields = serviceFormFields.concat(Array.isArray(variant.formFields) ? variant.formFields : []);
+  }
+  let validFormAnswers = [];
+  if (serviceFormFields.length) {
+    const checked = validateFormAnswers(serviceFormFields, (req.body || {}).formAnswers);
+    if (checked.error) return res.status(400).json({ ok: false, message: checked.error });
+    validFormAnswers = checked.value;
   }
 
   const referenceNo = `REQ-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -4271,6 +4478,9 @@ app.post("/requests", async (req, res) => {
   }
   if (safePurpose) {
     insertPayload.purpose = safePurpose;
+  }
+  if (validFormAnswers.length) {
+    insertPayload.formAnswers = validFormAnswers;
   }
 
   let data;
@@ -4320,8 +4530,9 @@ app.get("/requests/:id/document-data", async (req, res) => {
     const row = await ServiceRequest.findById(id).lean();
     if (!row) return res.status(404).json({ ok: false, message: "Request not found." });
 
-    const customTemplateRow = await findCustomTemplateForServiceType(row.serviceType);
-    const template = customTemplateRow ? customTemplateRow.serviceName : documentTemplateForServiceType(row.serviceType);
+    const purposeTemplate = await findPurposeTemplateName(row.serviceType, row.purpose);
+    const customTemplateRow = purposeTemplate ? null : await findCustomTemplateForServiceType(row.serviceType);
+    const template = purposeTemplate || (customTemplateRow ? customTemplateRow.serviceName : documentTemplateForServiceType(row.serviceType));
     if (!template) {
       return res.status(422).json({
         ok: false,
@@ -4361,6 +4572,7 @@ app.get("/requests/:id/document-data", async (req, res) => {
         referenceNo: row.referenceNo,
         serviceType: row.serviceType,
         purpose: row.purpose || "",
+        formAnswers: Array.isArray(row.formAnswers) ? row.formAnswers : [],
         status: row.status,
         preferredDate: row.preferredDate,
         createdAt: row.createdAt || null
@@ -4980,6 +5192,121 @@ app.delete("/appointments/:id", async (req, res) => {
   });
 
   return res.json({ ok: true, appointment: appointmentRow });
+});
+
+// --- Chatbot knowledge: staff add / edit the facts SB Assistant answers from (no terminal needed) ---
+
+const FAQ_ENTRY_CATEGORIES = ["service_request", "document", "general"];
+
+function cleanFaqEntryInput(body, { partial = false } = {}) {
+  const out = {};
+  const b = body || {};
+  if (!partial || b.question !== undefined) {
+    const q = sanitizePlainTextField(b.question, 300);
+    if (q.length < 3) return { error: "Please type the question (at least 3 characters)." };
+    out.question = q;
+  }
+  if (!partial || b.answer !== undefined) {
+    const a = sanitizePlainTextField(b.answer, 2000);
+    if (a.length < 3) return { error: "Please type the answer (at least 3 characters)." };
+    out.answer = a;
+  }
+  if (!partial || b.category !== undefined) {
+    const c = String(b.category || "general");
+    if (!FAQ_ENTRY_CATEGORIES.includes(c)) return { error: "Unknown category." };
+    out.category = c;
+  }
+  if (!partial || b.keywords !== undefined) {
+    const raw = Array.isArray(b.keywords) ? b.keywords : String(b.keywords || "").split(",");
+    out.keywords = [...new Set(raw.map((k) => sanitizePlainTextField(k, 40).toLowerCase()).filter(Boolean))].slice(0, 25);
+  }
+  if (b.isActive !== undefined) out.isActive = Boolean(b.isActive);
+  return { value: out };
+}
+
+function normalizeFaqEntryRow(row) {
+  return {
+    id: String(row._id),
+    category: row.category,
+    question: row.question,
+    answer: row.answer,
+    keywords: Array.isArray(row.keywords) ? row.keywords : [],
+    isActive: row.isActive !== false,
+    updatedAt: row.updatedAt || null
+  };
+}
+
+app.get("/admin/faq-entries", async (req, res) => {
+  const auth = await requireStaffPortalUser(req, res);
+  if (!auth) return;
+  try {
+    const rows = await FaqEntry.find({}).sort({ sortOrder: 1, createdAt: -1 }).lean();
+    return res.json({ ok: true, entries: rows.map(normalizeFaqEntryRow) });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "Unable to load the chatbot knowledge.", detail: error.message });
+  }
+});
+
+app.post("/admin/faq-entries", adminStaffCreateLimiter, async (req, res) => {
+  const auth = await requireStaffPortalUser(req, res);
+  if (!auth) return;
+  const parsed = cleanFaqEntryInput(req.body);
+  if (parsed.error) return res.status(400).json({ ok: false, message: parsed.error });
+  try {
+    const created = await FaqEntry.create({ isActive: true, sortOrder: 500, ...parsed.value });
+    void insertPortalAuditEvent({
+      action: "Updated Record",
+      description: `Added a chatbot knowledge entry: "${parsed.value.question.slice(0, 80)}".`,
+      profile: auth.profile,
+      metadata: { entity: "faq_entry", faqId: String(created._id) }
+    });
+    return res.status(201).json({ ok: true, entry: normalizeFaqEntryRow(created.toObject ? created.toObject() : created) });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "Unable to save the entry.", detail: error.message });
+  }
+});
+
+app.patch("/admin/faq-entries/:id", adminStaffCreateLimiter, async (req, res) => {
+  const auth = await requireStaffPortalUser(req, res);
+  if (!auth) return;
+  const id = String(req.params.id || "");
+  if (!isValidId(id)) return res.status(400).json({ ok: false, message: "Invalid entry id." });
+  const parsed = cleanFaqEntryInput(req.body, { partial: true });
+  if (parsed.error) return res.status(400).json({ ok: false, message: parsed.error });
+  if (!Object.keys(parsed.value).length) return res.status(400).json({ ok: false, message: "Nothing to update." });
+  try {
+    const row = await FaqEntry.findOneAndUpdate({ _id: id }, { $set: parsed.value }, { new: true }).lean();
+    if (!row) return res.status(404).json({ ok: false, message: "Entry not found." });
+    void insertPortalAuditEvent({
+      action: "Updated Record",
+      description: `Edited a chatbot knowledge entry: "${String(row.question).slice(0, 80)}".`,
+      profile: auth.profile,
+      metadata: { entity: "faq_entry", faqId: id }
+    });
+    return res.json({ ok: true, entry: normalizeFaqEntryRow(row) });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "Unable to save the entry.", detail: error.message });
+  }
+});
+
+app.delete("/admin/faq-entries/:id", adminStaffCreateLimiter, async (req, res) => {
+  const auth = await requireStaffPortalUser(req, res);
+  if (!auth) return;
+  const id = String(req.params.id || "");
+  if (!isValidId(id)) return res.status(400).json({ ok: false, message: "Invalid entry id." });
+  try {
+    const row = await FaqEntry.findOneAndDelete({ _id: id }).lean();
+    if (!row) return res.status(404).json({ ok: false, message: "Entry not found." });
+    void insertPortalAuditEvent({
+      action: "Deleted Record",
+      description: `Deleted a chatbot knowledge entry: "${String(row.question).slice(0, 80)}".`,
+      profile: auth.profile,
+      metadata: { entity: "faq_entry", faqId: id }
+    });
+    return res.json({ ok: true });
+  } catch (error) {
+    return res.status(500).json({ ok: false, message: "Unable to delete the entry.", detail: error.message });
+  }
 });
 
 // --- FAQ retrieval + AI answer (resident chatbot: Gemini, Groq backup) ---
@@ -7965,7 +8292,7 @@ app.post("/admin/service-catalog", async (req, res) => {
   const auth = await requireStaffPortalUser(req, res);
   if (!auth) return;
 
-  const { name, requiredDocuments, processingTime, validity, status } = req.body || {};
+  const { name, requiredDocuments, processingTime, validity, status, purposes } = req.body || {};
   if (!name || !String(name).trim()) {
     return res.status(400).json({ ok: false, message: "Service name is required." });
   }
@@ -7980,6 +8307,7 @@ app.post("/admin/service-catalog", async (req, res) => {
       requiredDocuments: String(requiredDocuments ?? "").trim(),
       processingTime: String(processingTime || "1-2 Days").trim(),
       validity: String(validity ?? "").trim().slice(0, 60),
+      purposes: sanitizePurposeList(purposes) || [],
       status: nextStatus,
       archivedAt: null
     });
@@ -8021,12 +8349,14 @@ app.patch("/admin/service-catalog/:id", async (req, res) => {
     return res.status(400).json({ ok: false, message: "Invalid service id." });
   }
 
-  const { name, requiredDocuments, processingTime, validity, status } = req.body || {};
+  const { name, requiredDocuments, processingTime, validity, status, purposes } = req.body || {};
   const updatePayload = {};
   if (typeof name === "string" && name.trim()) updatePayload.serviceName = name.trim();
   if (typeof requiredDocuments === "string") updatePayload.requiredDocuments = requiredDocuments.trim();
   if (typeof processingTime === "string") updatePayload.processingTime = processingTime.trim();
   if (typeof validity === "string") updatePayload.validity = validity.trim().slice(0, 60);
+  const cleanPurposes = sanitizePurposeList(purposes);
+  if (cleanPurposes) updatePayload.purposes = cleanPurposes;
   if (typeof status === "string") {
     const allowedStatuses = new Set(["Active", "Under Review", "Inactive"]);
     if (allowedStatuses.has(status)) updatePayload.status = status;
@@ -8088,14 +8418,31 @@ app.get("/admin/service-templates", async (req, res) => {
     return res.status(500).json({ ok: false, message: "Unable to load service templates." });
   }
   const namesOnly = String(req.query?.namesOnly || "") === "1";
-  const templates = rows
-    .filter((r) => r.templateHtml)
-    .map((r) => ({
-      id: String(r._id),
-      name: r.serviceName,
-      fileName: r.templateFileName || "",
-      ...(namesOnly ? {} : { html: r.templateHtml })
-    }));
+  const templates = [];
+  for (const r of rows) {
+    if (r.templateHtml) {
+      templates.push({
+        id: String(r._id),
+        name: r.serviceName,
+        fileName: r.templateFileName || "",
+        ...(namesOnly ? {} : { html: r.templateHtml })
+      });
+    }
+    // Other printable forms of the same service (e.g. Personal Information Sheet, Oath of Undertaking).
+    for (const x of Array.isArray(r.extraTemplates) ? r.extraTemplates : []) {
+      if (!x || !x.html || !x.name) continue;
+      templates.push({
+        id: `${r._id}:${x.key || x.name}`,
+        name: `${r.serviceName} - ${x.name}`,
+        title: x.title || x.name,
+        hideSignatory: x.hideSignatory === true,
+        footerHtml: typeof x.footerHtml === "string" ? x.footerHtml : "",
+        sealBox: x.sealBox === true,
+        fileName: "",
+        ...(namesOnly ? {} : { html: x.html })
+      });
+    }
+  }
   return res.json({ ok: true, templates });
 });
 
@@ -8296,6 +8643,48 @@ app.get("/admin/site-info", async (req, res) => {
   const auth = await requireStaffPortalUser(req, res);
   if (!auth) return;
   return res.json({ ok: true, siteInfo: await getSiteInfoFromDb(), defaults: SITE_INFO_DEFAULTS });
+});
+
+/** Service hours (opening, closing, lunch break). They decide which appointment time slots exist. */
+app.get("/admin/service-hours", async (req, res) => {
+  const auth = await requireStaffPortalUser(req, res);
+  if (!auth) return;
+  return res.json({
+    ok: true,
+    hours: {
+      open: minutesToHHMM(SERVICE_HOURS.open), close: minutesToHHMM(SERVICE_HOURS.close),
+      lunchStart: minutesToHHMM(SERVICE_HOURS.lunchStart), lunchEnd: minutesToHHMM(SERVICE_HOURS.lunchEnd)
+    },
+    slotLengthMinutes: SLOT_LENGTH_MINUTES,
+    description: describeServiceHours()
+  });
+});
+
+app.put("/admin/service-hours", adminStaffCreateLimiter, async (req, res) => {
+  const auth = await requireStaffPortalUser(req, res);
+  if (!auth) return;
+  const parsed = parseServiceHoursInput(req.body);
+  if (parsed.error) return res.status(400).json({ ok: false, message: parsed.error });
+  const saved = await saveServiceHoursToDb(parsed.value);
+  if (!saved.ok) {
+    return res.status(500).json({ ok: false, message: "Unable to save the service hours.", detail: saved.detail });
+  }
+  Object.assign(SERVICE_HOURS, parsed.value);
+  await ensureServiceHourSlots();
+  void insertPortalAuditEvent({
+    action: "Updated Record",
+    description: `Service hours changed to ${describeServiceHours()}.`,
+    profile: auth.profile,
+    metadata: { entity: "system_settings", field: "siteInfo.serviceHours" }
+  });
+  return res.json({
+    ok: true,
+    hours: {
+      open: minutesToHHMM(SERVICE_HOURS.open), close: minutesToHHMM(SERVICE_HOURS.close),
+      lunchStart: minutesToHHMM(SERVICE_HOURS.lunchStart), lunchEnd: minutesToHHMM(SERVICE_HOURS.lunchEnd)
+    },
+    description: describeServiceHours()
+  });
 });
 
 app.put("/admin/site-info", async (req, res) => {
@@ -8579,12 +8968,12 @@ app.delete("/admin/appointment-purpose-types/:id", async (req, res) => {
   return res.json({ ok: true, purpose: row });
 });
 
-/** Predefined dropdown choices: kind = appointment-category | certificate-purpose | indigency-purpose (residents and staff). */
+/** Predefined dropdown choices: kind = appointment-category | certificate-purpose | indigency-purpose | announcement-category (residents and staff). */
 app.get("/reason-options/:kind", async (req, res) => {
   const actor = await requireStaffOrAuthenticatedResident(req, res);
   if (!actor) return;
   const kind = String(req.params.kind || "");
-  if (kind !== "appointment-category" && kind !== "certificate-purpose" && kind !== "indigency-purpose") {
+  if (!["appointment-category", "certificate-purpose", "indigency-purpose", "announcement-category"].includes(kind)) {
     return res.status(400).json({ ok: false, message: "Unknown option list." });
   }
   try {
@@ -10416,6 +10805,7 @@ connectPg()
       .then(() => pool.query("CREATE INDEX IF NOT EXISTS idx_survey_responses_survey ON survey_responses (survey_id)"))
       .catch((err) => console.error("[backend] Could not add household / survey tables:", err.message))
   )
+  .then(() => loadServiceHoursFromDb())
   .then(() => ensureServiceHourSlots())
   .then(() => {
     server.listen(port, "0.0.0.0", () => {

@@ -5,7 +5,9 @@
  * Usage:
  *   - Load after shared/routes.js:   <script src="shared/site-info.js"></script>
  *   - Mark any element:              <p data-site="contactNumber">09xx (fallback text)</p>
- *     Keys: barangayName, municipality, province, contactNumber, officeHours, address, signatoryName, signatoryTitle
+ *     Keys: barangayName, municipality, province, contactNumber, contactEmail, officeHours, address, signatoryName, signatoryTitle
+ *   - Email link:                    <a data-site-mailto="contactEmail" href="mailto:name@example.com">name@example.com</a>
+ *     (sets both the link and its text)
  *     Combined (built here): placeShort, barangayFull, barangayAddress, brgyAddress
  *   - Scripts can use:               SB_SITE.get()   -> last known info or null (instant, from cache)
  *                                    SB_SITE.ready   -> Promise resolving with fresh info (or cached/null if offline)
@@ -53,6 +55,11 @@
     for (var i = 0; i < nodes.length; i++) {
       var value = info[nodes[i].getAttribute("data-site")];
       if (typeof value === "string" && value) nodes[i].textContent = value;
+    }
+    var mails = doc.querySelectorAll("[data-site-mailto]");
+    for (var j = 0; j < mails.length; j++) {
+      var email = info[mails[j].getAttribute("data-site-mailto")];
+      if (typeof email === "string" && email) { mails[j].textContent = email; mails[j].setAttribute("href", "mailto:" + email); }
     }
     try { doc.dispatchEvent(new CustomEvent("sb:site-info", { detail: info })); } catch (_e) { /* old browser */ }
   }

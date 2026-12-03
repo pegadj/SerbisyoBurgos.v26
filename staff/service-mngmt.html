@@ -379,6 +379,14 @@
         .sm-span-2 { grid-column: span 2; }
         #appointmentTypesCard label, #siteInfoCard label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; color: var(--text-main); }
         #appointmentTypesCard input[type="text"], #siteInfoCard input[type="text"] { width: 100%; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-family: inherit; font-size: 0.95rem; }
+        .pp-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+        .pp-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 10px; border: 1px solid #e2e8f0; border-radius: 999px; background: #f8fafc; font-size: 0.85rem; }
+        .pp-chip button { border: none; background: none; cursor: pointer; color: #64748b; font-size: 0.95rem; line-height: 1; padding: 2px 5px; border-radius: 6px; }
+        .pp-chip button:hover { background: #e2e8f0; color: #0f172a; }
+        .pp-chip button.pp-del:hover { background: #fee2e2; color: #dc2626; }
+        .pp-add { display: flex; gap: 8px; }
+        .pp-add input { flex: 1; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px; }
+        .pp-empty { color: #64748b; font-size: 0.85rem; padding: 4px 0; }
         .sm-value-card { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 8px; }
         .sm-value-card button:not(.icon-btn) { color: #dc2626; border: none; background: none; cursor: pointer; width: 34px; height: 34px; border-radius: 8px; font-size: 1rem; }
         .sm-value-card button:not(.icon-btn):hover { background: #fee2e2; }
@@ -458,6 +466,8 @@
                 <div><label for="siteMunicipality">Municipality / City</label><input type="text" id="siteMunicipality" maxlength="80" autocomplete="off" placeholder="e.g. San Marcelino"></div>
                 <div><label for="siteProvince">Province</label><input type="text" id="siteProvince" maxlength="80" autocomplete="off" placeholder="e.g. Zambales"></div>
                 <div><label for="siteContactNumber">Contact Number</label><input type="text" id="siteContactNumber" maxlength="40" autocomplete="off"></div>
+                <div><label for="siteSecretaryName">Barangay Secretary (printed on certificates)</label><input type="text" id="siteSecretaryName" maxlength="120" autocomplete="off" placeholder="e.g. Juan D. Dela Cruz"></div>
+                <div><label for="siteContactEmail">Contact Email</label><input type="email" id="siteContactEmail" maxlength="120" autocomplete="off" placeholder="e.g. brgy.name@gmail.com"></div>
                 <div><label for="siteOfficeHours">Office Hours</label><input type="text" id="siteOfficeHours" maxlength="120" autocomplete="off" placeholder="e.g. Mon-Fri 9AM - 5PM"></div>
                 <div class="sm-span-2"><label for="siteAddress">Office Address</label><input type="text" id="siteAddress" maxlength="250" autocomplete="off"></div>
                 <div><label for="siteSignatoryName">Certificate Signatory</label><input type="text" id="siteSignatoryName" maxlength="120" autocomplete="off" placeholder="e.g. HON. JUAN D. CRUZ"></div>
@@ -467,6 +477,25 @@
                 <button type="button" class="btn-save" id="siteInfoSave">Save changes</button>
                 <p id="siteInfoMessage" role="status" aria-live="polite" style="margin: 0; font-size: 0.9rem;"></p>
             </div>
+        </div>
+
+        <div class="card" id="serviceHoursCard" style="margin-top: 2rem;">
+            <div class="card-header" style="margin-bottom: 1rem;">
+                <h2 style="color: var(--brand-dark); font-weight: 700; font-size: 1.25rem;">Service Hours</h2>
+                <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.25rem;">Residents can book appointments and request pickups only inside these hours. The one-hour time slots are made from them, and nothing is offered during the lunch break. Use the same time for both lunch fields if there is no lunch break.</p>
+            </div>
+            <div class="sm-form-grid">
+                <div><label for="hoursOpen">Opens</label><input type="time" id="hoursOpen"></div>
+                <div><label for="hoursClose">Closes</label><input type="time" id="hoursClose"></div>
+                <div><label for="hoursLunchStart">Lunch break starts</label><input type="time" id="hoursLunchStart"></div>
+                <div><label for="hoursLunchEnd">Lunch break ends</label><input type="time" id="hoursLunchEnd"></div>
+            </div>
+            <p id="hoursSummary" style="margin: 0.75rem 0 0; font-size: 0.85rem; color: var(--text-muted);"></p>
+            <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 1rem;">
+                <button type="button" class="btn-save" id="serviceHoursSave">Save service hours</button>
+                <p id="serviceHoursMessage" role="status" aria-live="polite" style="margin: 0; font-size: 0.9rem;"></p>
+            </div>
+            <p style="font-size: 0.75rem; color: #64748b; margin-top: 0.75rem;">Existing bookings are not changed. Changing the hours adds the new time slots and switches off the ones that no longer fit. Also update the "Office Hours" text above if it should say the same.</p>
         </div>
 
         <div class="modal-overlay" id="addServiceModal">
@@ -501,6 +530,15 @@
                         <option value="One-time use">One-time use</option>
                     </select>
                     <p style="margin-top:6px;font-size:0.72rem;color:#64748b;">How long the issued certificate stays valid. Residents see this when requesting.</p>
+                </div>
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label style="display:block; font-weight:600; margin-bottom: 5px;">Purposes</label>
+                    <div class="pp-list" id="addPurposeList"></div>
+                    <div class="pp-add">
+                        <input type="text" id="addPurposeInput" maxlength="120" autocomplete="off" placeholder="Add a purpose (e.g. Employment)">
+                        <button type="button" class="btn-secondary" id="addPurposeAdd">+ Add</button>
+                    </div>
+                    <p style="margin-top:6px;font-size:0.72rem;color:#64748b;line-height:1.35;">The choices residents see under &quot;Purpose&quot; when requesting this service. &quot;Others&quot; (type your own) is added automatically. Leave empty to use the default list.</p>
                 </div>
                 <div class="form-group">
                     <label style="display:block; font-weight:600; margin-bottom: 5px;">Service Status</label>
@@ -572,6 +610,15 @@
                         <option value="One-time use">One-time use</option>
                     </select>
                     <p style="margin-top:6px;font-size:0.72rem;color:#64748b;">How long the issued certificate stays valid. Residents see this when requesting.</p>
+                </div>
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label style="display:block; font-weight:600; margin-bottom: 5px;">Purposes</label>
+                    <div class="pp-list" id="editPurposeList"></div>
+                    <div class="pp-add">
+                        <input type="text" id="editPurposeInput" maxlength="120" autocomplete="off" placeholder="Add a purpose (e.g. Employment)">
+                        <button type="button" class="btn-secondary" id="editPurposeAdd">+ Add</button>
+                    </div>
+                    <p style="margin-top:6px;font-size:0.72rem;color:#64748b;line-height:1.35;">The choices residents see under &quot;Purpose&quot; when requesting this service. &quot;Others&quot; (type your own) is added automatically. Leave empty to use the default list.</p>
                 </div>
                 <div class="form-group">
                     <label style="display:block; font-weight:600; margin-bottom: 5px;">Service Status</label>
@@ -805,6 +852,58 @@
             }
         }
 
+        // ---- Purposes editor (chips) used by the Configure and Add Service dialogs ----
+        const purposeState = { edit: [], add: [] };
+        function renderPurposeChips(key) {
+            const list = document.getElementById(key + "PurposeList");
+            if (!list) return;
+            list.innerHTML = "";
+            if (!purposeState[key].length) {
+                list.innerHTML = '<span class="pp-empty">No purposes yet.</span>';
+                return;
+            }
+            purposeState[key].forEach((label, idx) => {
+                const chip = document.createElement("span");
+                chip.className = "pp-chip";
+                const text = document.createElement("span");
+                text.textContent = label;
+                const edit = document.createElement("button");
+                edit.type = "button"; edit.title = "Edit"; edit.setAttribute("aria-label", "Edit " + label); edit.textContent = "\u270E";
+                edit.addEventListener("click", () => {
+                    const next = (window.prompt("Edit purpose:", label) || "").trim().slice(0, 120);
+                    if (!next || next === label) return;
+                    if (isDuplicatePurpose(key, next, idx)) { void showDialog({ title: "Duplicate Purpose", message: "That purpose is already in the list.", confirmLabel: "OK" }); return; }
+                    purposeState[key][idx] = next;
+                    renderPurposeChips(key);
+                });
+                const del = document.createElement("button");
+                del.type = "button"; del.className = "pp-del"; del.title = "Remove"; del.setAttribute("aria-label", "Remove " + label); del.innerHTML = "&times;";
+                del.addEventListener("click", () => { purposeState[key].splice(idx, 1); renderPurposeChips(key); });
+                chip.append(text, edit, del);
+                list.appendChild(chip);
+            });
+        }
+        function isDuplicatePurpose(key, label, ignoreIdx) {
+            const want = label.toLowerCase();
+            return want === "others" || purposeState[key].some((p, i) => i !== ignoreIdx && p.toLowerCase() === want);
+        }
+        function addPurposeFromInput(key) {
+            const input = document.getElementById(key + "PurposeInput");
+            const label = (input?.value || "").trim().slice(0, 120);
+            if (!label) return;
+            if (isDuplicatePurpose(key, label, -1)) {
+                void showDialog({ title: "Duplicate Purpose", message: label.toLowerCase() === "others" ? "\"Others\" is added automatically." : "That purpose is already in the list.", confirmLabel: "OK" });
+                return;
+            }
+            purposeState[key].push(label);
+            input.value = "";
+            renderPurposeChips(key);
+        }
+        ["edit", "add"].forEach((key) => {
+            document.getElementById(key + "PurposeAdd")?.addEventListener("click", () => addPurposeFromInput(key));
+            document.getElementById(key + "PurposeInput")?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addPurposeFromInput(key); } });
+        });
+
         function openConfigureModal(svc) {
             editingServiceId = svc.id;
             document.getElementById("modalTitle").innerText = `Configure: ${svc.name}`;
@@ -812,6 +911,8 @@
             syncProcessingSelect(document.getElementById("editTime"), svc.processingTime);
             syncValiditySelect(document.getElementById("editValidity"), svc.validity);
             document.getElementById("editStatus").value = svc.status || "Active";
+            purposeState.edit = Array.isArray(svc.purposes) ? svc.purposes.slice() : [];
+            renderPurposeChips("edit");
             renderTemplateStatus(svc);
             document.getElementById("configModal").style.display = "flex";
         }
@@ -830,6 +931,7 @@
                 requiredDocuments: document.getElementById("editDocs").value,
                 processingTime: document.getElementById("editTime").value,
                 validity: document.getElementById("editValidity").value,
+                purposes: purposeState.edit,
                 status: document.getElementById("editStatus").value
             };
             const response = await adminFetch(`/admin/service-catalog/${editingServiceId}`, {
@@ -860,6 +962,9 @@
             document.getElementById("addServiceTime").value = "1-2 Days";
             document.getElementById("addServiceValidity").value = "";
             document.getElementById("addServiceStatus").value = "Active";
+            purposeState.add = [];
+            renderPurposeChips("add");
+            document.getElementById("addPurposeInput").value = "";
             resetAddTemplate();
             document.getElementById("addServiceModal").style.display = "flex";
         }
@@ -965,6 +1070,7 @@
                     requiredDocuments: document.getElementById("addServiceDocs").value.trim(),
                     processingTime: document.getElementById("addServiceTime").value,
                     validity: document.getElementById("addServiceValidity").value,
+                    purposes: purposeState.add,
                     status: document.getElementById("addServiceStatus").value
                 })
             });
@@ -1173,6 +1279,8 @@ document.getElementById("btnAddService")?.addEventListener("click", openAddModal
             municipality: document.getElementById("siteMunicipality"),
             province: document.getElementById("siteProvince"),
             contactNumber: document.getElementById("siteContactNumber"),
+            contactEmail: document.getElementById("siteContactEmail"),
+            secretaryName: document.getElementById("siteSecretaryName"),
             officeHours: document.getElementById("siteOfficeHours"),
             address: document.getElementById("siteAddress"),
             signatoryName: document.getElementById("siteSignatoryName"),
@@ -1195,8 +1303,12 @@ document.getElementById("btnAddService")?.addEventListener("click", openAddModal
             const btn = event.currentTarget;
             const body = {};
             Object.keys(siteInfoFields).forEach((k) => { body[k] = (siteInfoFields[k].value || "").trim(); });
-            if (Object.keys(body).some((k) => !body[k])) {
+            if (Object.keys(body).some((k) => k !== "secretaryName" && !body[k])) {   // the Secretary's name is the only optional one
                 setInlineMessage("siteInfoMessage", "Please fill in every field.", true);
+                return;
+            }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.contactEmail)) {
+                setInlineMessage("siteInfoMessage", "Please enter a valid contact email address.", true);
                 return;
             }
             btn.disabled = true;
@@ -1211,6 +1323,51 @@ document.getElementById("btnAddService")?.addEventListener("click", openAddModal
                 }
             } catch (_e) {
                 setInlineMessage("siteInfoMessage", "Could not reach the server. Nothing was saved.", true);
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        // ---- Service hours (decide which appointment time slots exist) ----
+        const hoursFields = {
+            open: document.getElementById("hoursOpen"), close: document.getElementById("hoursClose"),
+            lunchStart: document.getElementById("hoursLunchStart"), lunchEnd: document.getElementById("hoursLunchEnd")
+        };
+        function fillServiceHours(hours, description) {
+            Object.keys(hoursFields).forEach((k) => { if (hoursFields[k]) hoursFields[k].value = (hours && hours[k]) || ""; });
+            const sum = document.getElementById("hoursSummary");
+            if (sum) sum.textContent = description ? `Currently: ${description}.` : "";
+        }
+        async function loadServiceHours() {
+            try {
+                const res = await adminFetch("/admin/service-hours");
+                const json = await res.json().catch(() => ({}));
+                if (res.ok && json.ok) fillServiceHours(json.hours, json.description);
+                else setInlineMessage("serviceHoursMessage", json.message || "Could not load the service hours.", true);
+            } catch (_e) {
+                setInlineMessage("serviceHoursMessage", "Could not reach the server to load the service hours.", true);
+            }
+        }
+        document.getElementById("serviceHoursSave")?.addEventListener("click", async (event) => {
+            const btn = event.currentTarget;
+            const body = {};
+            Object.keys(hoursFields).forEach((k) => { body[k] = (hoursFields[k].value || "").trim(); });
+            if (Object.keys(body).some((k) => !body[k])) {
+                setInlineMessage("serviceHoursMessage", "Please fill in all four times.", true);
+                return;
+            }
+            btn.disabled = true;
+            try {
+                const res = await adminFetch("/admin/service-hours", { method: "PUT", body: JSON.stringify(body) });
+                const json = await res.json().catch(() => ({}));
+                if (res.ok && json.ok) {
+                    fillServiceHours(json.hours, json.description);
+                    setInlineMessage("serviceHoursMessage", "Service hours saved. The time slots were updated.", false);
+                } else {
+                    setInlineMessage("serviceHoursMessage", json.message || "Could not save the service hours.", true);
+                }
+            } catch (_e) {
+                setInlineMessage("serviceHoursMessage", "Could not reach the server. Nothing was saved.", true);
             } finally {
                 btn.disabled = false;
             }
@@ -1282,7 +1439,7 @@ document.getElementById("btnAddService")?.addEventListener("click", openAddModal
         (async function initAdminServiceManagement() {
             const auth = await window.SB_ADMIN_ACCESS?.requireRole?.("staff");
             if (!auth) return;
-            await Promise.all([loadServices(), loadAppointmentTypes(), loadSiteInfo()]);
+            await Promise.all([loadServices(), loadAppointmentTypes(), loadSiteInfo(), loadServiceHours()]);
         })();
     </script>
 </body>

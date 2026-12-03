@@ -298,6 +298,8 @@
         .cc-body td, .cc-body th { border: 1px solid #000; padding: 2px 6px; vertical-align: top; }
         .cc-body .ph { font-weight: 700; }
         .cc-sign { margin: 0.45in 0 0 3.55in; width: 3.2in; text-align: center; }
+        .cc-foot { left: 0.55in; top: 9.78in; z-index: 2; font-family: Calibri, Carlito, Arial, sans-serif; font-size: 10pt; line-height: 1.3; }
+        .cc-foot .ph { font-weight: 400; }
 
         /* Print: exactly one Letter page, nothing else */
         @page { size: 8.5in 11in; margin: 0; }
@@ -610,6 +612,8 @@
                                 <div class="doc-sig-title" id="customSigTitle"></div>
                             </div>
                         </div>
+                        <div class="doc-notvalid" id="customSeal" style="left: 0.58in; top: 9.2in; width: 1.29in; height: 0.42in; display: none;">Not Valid without<br>Official Seal</div>
+                        <div class="cc-foot" id="customFoot"></div>
                     </div>
                 </div>
             </div>
@@ -788,9 +792,10 @@ const MONTHS = ["January","February","March","April","May","June","July","August
         let customBuiltFor = "";         // which template the current boxes/body were built for
         let customKeys = [];
         const PHOTO_KEYS = new Set(["PHOTO", "PHOTO_2X2", "PICTURE", "ID_PHOTO", "IMAGE"]);   // {{PHOTO}} in an uploaded Word template prints the 2x2 photo
-        const AUTO_KEYS = ["DATE_ISSUED", "DAY", "ORDINAL", "MONTH", "YEAR", "SIGNATORY_NAME", "SIGNATORY_TITLE", ...PHOTO_KEYS];
+        const AUTO_KEYS = ["DATE_ISSUED", "DAY", "ORDINAL", "MONTH", "YEAR", "VALID_UNTIL", "PLACE_SHORT", "HE_SHE", "HE_SHE_CAP", "HIS_HER", "HIS_HER_CAP", "WRONG_SEX", "SEX_UPPER", "SEX_LOWER", "WRONG_SEX_UPPER", "SIGNATORY_NAME", "SIGNATORY_TITLE", "SECRETARY_NAME", "BARANGAY_NAME", "MUNICIPALITY", "PROVINCE", ...PHOTO_KEYS];
+        let lastDocContext = null;       // { r, req } of the request this page was opened from, so other forms of the same service fill the same way
         const INPUT_LABELS = { FULL_NAME: "Full Name", ADDRESS: "Address", PURPOSE: "Purpose", DATE_OF_BIRTH: "Date of Birth",
-                               PLACE_OF_BIRTH: "Place of Birth", CIVIL_STATUS: "Civil Status", GENDER: "Gender" };
+                               PLACE_OF_BIRTH: "Place of Birth", CIVIL_STATUS: "Civil Status", GENDER: "Gender", OR_NUMBER: "OR Number", CTC_NUMBER: "CTC Number" };
         const ALLOWED_TAGS = new Set(["P","BR","STRONG","B","EM","I","U","H1","H2","H3","H4","H5","H6","UL","OL","LI","TABLE","THEAD","TBODY","TR","TD","TH","SPAN","DIV","SUP","SUB"]);
         const DROP_TAGS = new Set(["SCRIPT","STYLE","IFRAME","OBJECT","EMBED","NOSCRIPT","TEMPLATE"]);
 
@@ -798,6 +803,8 @@ const MONTHS = ["January","February","March","April","May","June","July","August
             const o = $("docType").selectedOptions[0];
             return Boolean(o && o.dataset.custom);
         }
+        function isDateKey(k) { return k === "DATE_OF_BIRTH" || /_DATE$/.test(k); }
+        const UPPER_KEYS = new Set(["FULL_NAME", "WARD_NAME", "REQUEST_FOR", "ID_LOST", "REQUESTER_NAME"]);   // printed in capitals
         function prettyKey(k) { return INPUT_LABELS[k] || k.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()); }
         function normKey(s) { return String(s).trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, ""); }
 
@@ -859,12 +866,25 @@ const MONTHS = ["January","February","March","April","May","June","July","August
             const tpl = selectedCustomTemplate();
             if (!tpl || customBuiltFor === tpl.name) return;
             customBuiltFor = tpl.name;
-            const { root, keys } = buildCustomBody(tpl.html);
+            const built = buildCustomBody(tpl.html);
+            const root = built.root;
+            const foot = $("customFoot");
+            foot.textContent = "";
+            let footKeys = [];
+            if (tpl.footerHtml) {   // OR No., CTC No., Issued at / on, validity note
+                const f = buildCustomBody(tpl.footerHtml);
+                footKeys = f.keys;
+                while (f.root.firstChild) foot.appendChild(f.root.firstChild);
+            }
+            $("customSeal").style.display = tpl.sealBox ? "" : "none";
+            const keys = built.keys.concat(footKeys.filter((k) => !built.keys.includes(k)));
             customKeys = keys;
             const body = $("customBody");
             body.textContent = "";
             while (root.firstChild) body.appendChild(root.firstChild);
-            $("customTitle").textContent = tpl.name.toUpperCase();
+            $("customTitle").textContent = (tpl.title || tpl.name).toUpperCase();
+            const signBlock = document.querySelector("#customContent .cc-sign");
+            if (signBlock) signBlock.style.display = tpl.hideSignatory ? "none" : "";   // forms that carry their own signature lines
 
             const inputKeys = keys.filter((k) => !AUTO_KEYS.includes(k));
             customFieldIds = inputKeys;
@@ -881,7 +901,7 @@ const MONTHS = ["January","February","March","April","May","June","July","August
                 star.textContent = "*";
                 label.appendChild(star);
                 const input = document.createElement("input");
-                input.type = k === "DATE_OF_BIRTH" ? "date" : "text";
+                input.type = isDateKey(k) ? "date" : "text";
                 input.id = "cf_" + k;
                 input.addEventListener("input", updatePreview);
                 input.addEventListener("change", updatePreview);
@@ -891,6 +911,13 @@ const MONTHS = ["January","February","March","April","May","June","July","August
             $("customFieldsHint").textContent = inputKeys.length
                 ? "These fields come from the placeholders in the uploaded template."
                 : "This template has no fill-in fields. Only the date and signatory are set below.";
+            if (lastDocContext) fillCustomFields(lastDocContext.r, lastDocContext.req);   // switched to another form of the same request
+        }
+        function validUntil(issue) {   // one year from the date of issue
+            if (!issue) return "";
+            const y = issue.year + 1;
+            const daysInMonth = new Date(y, issue.month + 1, 0).getDate();
+            return longDate({ day: Math.min(issue.day, daysInMonth), month: issue.month, year: y });
         }
 
         function customInputValue(k) {
@@ -898,7 +925,26 @@ const MONTHS = ["January","February","March","April","May","June","July","August
         }
         function updateCustomPreview(issue, sigName, sigTitle) {
             setupCustomTemplate();
+            const site = (window.SB_SITE && window.SB_SITE.get()) || {};
+            // he/she, his/her: from the sex on the form (or the resident's profile) when the template needs them
+            const answered = ((lastDocContext && lastDocContext.req && lastDocContext.req.formAnswers) || []).find((a) => a.key === "GENDER");
+            const sexRaw = (customInputValue("GENDER") || (answered && answered.value) || (lastDocContext && lastDocContext.r && lastDocContext.r.sex) || "").toLowerCase();
+            const male = sexRaw === "male", female = sexRaw === "female";
             const vals = {
+                PLACE_SHORT: site.placeShort || "",
+                HE_SHE: male ? "he" : female ? "she" : "he/she",
+                HE_SHE_CAP: male ? "He" : female ? "She" : "She/He",
+                HIS_HER: male ? "his" : female ? "her" : "his/her",
+                HIS_HER_CAP: male ? "His" : female ? "Her" : "His/Her",
+                WRONG_SEX: male ? "Female" : female ? "Male" : "",
+                WRONG_SEX_UPPER: male ? "FEMALE" : female ? "MALE" : "",
+                SEX_UPPER: male ? "MALE" : female ? "FEMALE" : "",
+                SEX_LOWER: male ? "male" : female ? "female" : "",
+                VALID_UNTIL: validUntil(issue),
+                SECRETARY_NAME: site.secretaryName || "",
+                BARANGAY_NAME: site.barangayName || "",
+                MUNICIPALITY: site.municipality || "",
+                PROVINCE: site.province || "",
                 DATE_ISSUED: issue ? longDate(issue) : "",
                 DAY: issue ? String(issue.day) : "",
                 ORDINAL: issue ? ordinalSuffix(issue.day) : "",
@@ -909,10 +955,10 @@ const MONTHS = ["January","February","March","April","May","June","July","August
             };
             customFieldIds.forEach((k) => {
                 const v = customInputValue(k);
-                if (k === "DATE_OF_BIRTH") { const d = parseIso(v); vals[k] = d ? longDate(d) : ""; }
+                if (isDateKey(k)) { const d = parseIso(v); vals[k] = d ? longDate(d) : ""; }
                 else vals[k] = v;
             });
-            $("customBody").querySelectorAll(".ph").forEach((span) => {
+            $("customContent").querySelectorAll(".ph").forEach((span) => {
                 const key = span.dataset.key;
                 if (PHOTO_KEYS.has(key)) {
                     span.textContent = "";
@@ -921,7 +967,7 @@ const MONTHS = ["January","February","March","April","May","June","July","August
                     return;
                 }
                 span.textContent = vals[key] || `[${key.replace(/_/g, " ")}]`;
-                span.style.textTransform = key === "FULL_NAME" ? "uppercase" : "none";
+                span.style.textTransform = UPPER_KEYS.has(key) ? "uppercase" : "none";
             });
             $("customSigName").textContent = sigName === "[SIGNATORY NAME]" ? "" : sigName;
             $("customSigTitle").textContent = sigTitle === "[SIGNATORY TITLE]" ? "" : sigTitle;
@@ -936,6 +982,8 @@ const MONTHS = ["January","February","March","April","May","June","July","August
             set("PLACE_OF_BIRTH", r.birthPlace);
             set("CIVIL_STATUS", normalizeCivilStatus(r.civilStatus) || r.civilStatus);
             set("GENDER", r.sex);
+            // What the resident answered on the service's application form wins over the profile.
+            ((req && req.formAnswers) || []).forEach((a) => set(String(a.key || ""), String(a.value ?? "")));
         }
         async function loadCustomTemplates() {
             let token = "";
@@ -1160,7 +1208,8 @@ const MONTHS = ["January","February","March","April","May","June","July","August
 
             // Show the right form straight away while the data loads
             const wanted = params.get("template");
-            if (wanted && setSelectValue($("docType"), wanted)) updateFormFields();
+            let wantedApplied = false;
+            if (wanted && setSelectValue($("docType"), wanted)) { updateFormFields(); wantedApplied = true; }
 
             let token = "";
             try { token = JSON.parse(sessionStorage.getItem("adminAuth") || "{}")?.session?.accessToken || ""; } catch (_e) { /* ignore */ }
@@ -1178,12 +1227,13 @@ const MONTHS = ["January","February","March","April","May","June","July","August
                 return;
             }
 
-            if (data.template) setSelectValue($("docType"), data.template);
+            if (data.template && !wantedApplied) setSelectValue($("docType"), data.template);
             updateFormFields();   // builds the custom template fields when this is an uploaded template
             const isClearance = $("docType").value === "Barangay Clearance";
             const r = data.resident;
             const req = data.request || {};
             linkedRequest = { id: req.id || requestId, referenceNo: req.referenceNo || "", status: req.status || "" };
+            lastDocContext = { r: data.resident || null, req };
             const missing = [];
 
             if (req.purpose) {

@@ -268,6 +268,46 @@
     "@media (prefers-reduced-motion:reduce){aside,main{transition:none !important}}" +
     "@media print{.sb-toggle,.sb-open,.sb-backdrop{display:none !important}}";
 
+  // Safety net for every portal page (this file is loaded by all of them):
+  //  1) the sidebar is as tall as the VISIBLE screen (100dvh), so Logout is never pushed under a phone's browser bar;
+  //  2) every pop-up form/dialog fits the screen and scrolls inside itself when its content is taller;
+  //  3) wide two-column forms stack on phones.
+  // Selectors inside :where() have zero specificity, so a page's own width / max-height / overflow still wins.
+  var DIALOG_OVERLAYS =
+    ".modal-overlay,.dlg-overlay,.cam-overlay,.rps-overlay,.sbr-overlay,.resident-profile-overlay,#sbCredOverlay";
+  var RESPONSIVE_CSS =
+    "aside{height:100vh;height:100dvh;max-height:100vh;max-height:100dvh}" +
+    "aside .sidebar-header{flex:none}" +
+    "aside nav{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}" +
+    "aside .sidebar-footer{flex:none;padding-bottom:max(.9rem,env(safe-area-inset-bottom))}" +
+    ":where(" + DIALOG_OVERLAYS + "){box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}" +
+    ":where(" + DIALOG_OVERLAYS + ")>:where(*){box-sizing:border-box;max-width:100%;max-height:calc(100vh - 2rem);" +
+      "max-height:calc(100dvh - 2rem);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}" +
+    // <main> sits in a flex row: without min-width:0 it grows to its widest child and the whole page gets wider than the phone.
+    "main{min-width:0;max-width:100%}" +
+    "@media (max-width:900px){" +
+      "main{padding-left:1rem !important;padding-right:1rem !important}" +
+      ".top-bar,.header-section,.welcome-section,.search-filter-bar,.filter-bar,.page-header,.section-header{flex-wrap:wrap;gap:.75rem}" +
+      "main img,main video,main canvas,main select,main input{max-width:100%}" +
+      "main [style*='display:flex'],main [style*='display: flex']{flex-wrap:wrap}" +
+      "main [style*='white-space:nowrap'],main [style*='white-space: nowrap']{white-space:normal !important}" +
+      "main [style*='grid-template-columns']{grid-template-columns:repeat(auto-fit,minmax(150px,1fr)) !important}" +
+      "main img,main video,main canvas{max-width:100%}" +
+      ".sb-table-scroll{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}" +
+    "}" +
+    "@media (max-height:700px){" +
+      "aside .sidebar-header{padding-top:.6rem !important;padding-bottom:.4rem !important;gap:.3rem !important}" +
+      "aside .sidebar-header img{width:44px !important;height:44px !important}" +
+      "aside .sidebar-footer{padding-top:.5rem !important}" +
+    "}" +
+    "@media (max-width:640px){" +
+      ".modal-overlay{padding:.75rem}" +
+      ".modal-content,.modal,.user-modal,.dlg,.modal-window{padding:1.25rem !important}" +
+      ".modal-window{flex-direction:column;gap:1rem !important}" +
+      ".form-grid,.inclusion-grid{grid-template-columns:1fr !important;gap:0 1rem !important}" +
+      ".modal-actions{flex-wrap:wrap}" +
+    "}";
+
   function isMobile() {
     return !!(global.matchMedia && global.matchMedia(MOBILE_QUERY).matches);
   }
@@ -291,7 +331,7 @@
     style.id = "app-sidebar-style";
     // Barangay seal in the sidebar header: bigger, and no extra ring/padding (the seal has its own ring).
     var LOGO_CSS = "aside .sidebar-header img{width:76px !important;height:76px !important;padding:0 !important;border:0 !important;background:transparent !important;border-radius:0 !important;object-fit:contain}";
-    style.textContent = CSS + LOGO_CSS;
+    style.textContent = CSS + LOGO_CSS + RESPONSIVE_CSS;
     doc.head.appendChild(style);
 
     var closeBtn = doc.createElement("button");
@@ -337,6 +377,23 @@
     doc.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && isMobile() && !collapsed) { apply(true, false); openBtn.focus(); }
     });
+
+    // Tables are wider than a phone: give each one its own sideways scroll instead of stretching the page.
+    function wrapTables() {
+      Array.prototype.forEach.call(doc.querySelectorAll("main table"), function (t) {
+        var p = t.parentElement;
+        while (p && p !== doc.body) {
+          var ox = global.getComputedStyle(p).overflowX;
+          if (ox === "auto" || ox === "scroll") return;
+          p = p.parentElement;
+        }
+        var box = doc.createElement("div");
+        box.className = "sb-table-scroll";
+        t.parentNode.insertBefore(box, t);
+        box.appendChild(t);
+      });
+    }
+    if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", wrapTables); else wrapTables();
 
     // Phones always start closed (it opens on top of the page); desktops remember the last choice.
     apply(isMobile() ? true : readSaved(), false);

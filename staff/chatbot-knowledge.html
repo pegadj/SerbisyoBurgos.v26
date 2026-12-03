@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://serbisyoburgos-ver-26.onrender.com https://sb-draft1.onrender.com https://images.unsplash.com http://localhost:4000 http://127.0.0.1:4000; connect-src 'self' https://serbisyoburgos-ver-26.onrender.com https://sb-draft1.onrender.com http://localhost:4000 http://127.0.0.1:4000; media-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chatbot Knowledge | SerbisyoBurgos</title>
+    <link rel="manifest" href="../manifest.webmanifest">
+    <meta name="theme-color" content="#043d2e">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="SerbisyoBurgos">
+    <link rel="apple-touch-icon" href="../asset/icons/apple-touch-icon.png">
+    <script src="../shared/pwa.js" defer></script>
+    <link rel="icon" type="image/png" href="../asset/logo.png">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --brand-green: #16a34a;
+            --brand-dark: #043d2e;
+            --bg-light: #f8fafc;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --sidebar-width: 260px;
+            --white: #ffffff;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg-light); color: var(--text-main); display: flex; min-height: 100vh; }
+
+        /* SIDEBAR NAVIGATION */
+        aside {
+            width: var(--sidebar-width);
+            height: 100vh;
+            background: white;
+            border-right: 1px solid #e2e8f0;
+            position: fixed;
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+        }
+
+        .sidebar-header {
+            padding: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 700;
+            color: var(--brand-dark);
+            font-size: 1.25rem;
+        }
+
+        .sidebar-header img {
+            width: 32px;
+            border-radius: 50%;
+            background: white;
+            padding: 3px;
+            border: 3px solid var(--brand-dark);
+        }
+        nav { flex-grow: 1; padding: 1rem; }
+
+        .nav-logo { display: flex; align-items: center; gap: 12px; margin-bottom: 2.5rem; text-decoration: none; }
+        .nav-logo img { height: 35px; }
+        .nav-logo span { font-weight: 700; color: var(--brand-dark); font-size: 1.25rem; }
+
+        nav { flex: 1; }
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 0.75rem 1rem;
+            text-decoration: none;
+            color: var(--text-muted);
+            border-radius: 10px;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .nav-item:hover, .nav-item.active {
+            background: #f0fdf4;
+            color: var(--brand-green);
+        }
+
+        .nav-item svg { width: 20px; height: 20px; }
+
+        .sidebar-footer {
+            padding: 1.5rem;
+            border-top: 1px solid #f1f5f9;
+            margin-top: auto;
+        }
+
+        .logout-btn {
+            width: 100%;
+            height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #fff1f2;
+            color: #e11d48;
+            border-radius: 12px;
+            font-weight: 600;
+            text-decoration: none;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+            border: none;
+            margin-top: 10px;
+        }
+
+        .logout-btn:hover {
+            background: #ffe4e6;
+        }
+
+        /* Sidebar theme */
+        aside {
+            background: #5f9632;
+            border-right: 1px solid rgba(4, 61, 46, 0.18);
+        }
+        .sidebar-header {
+            padding: 1.75rem 1.25rem 1.25rem;
+            flex-direction: column;
+            justify-content: center;
+            gap: 0.75rem;
+            color: white;
+            font-weight: 800;
+            text-align: center;
+        }
+        .sidebar-header img {
+            width: 54px !important;
+            height: 54px !important;
+            object-fit: contain;
+        }
+        .nav-item { color: rgba(255, 255, 255, 0.9); }
+        .nav-item:hover, .nav-item.active { background: #426c22; color: white; }
+        .nav-item:hover:not(.active) { background: #4f7f29; }
+        .logout-btn { background: rgba(255, 255, 255, 0.14); color: white; }
+        .logout-btn:hover,
+        .logout-btn:focus-visible { background: #b91c1c; }
+        .sidebar-footer { border-top-color: rgba(255, 255, 255, 0.18); }
+
+        /* MAIN CONTENT AREA */
+        main {
+            margin-left: var(--sidebar-width);
+            flex: 1;
+            padding: 2rem;
+        }
+
+        /* HEADER & USER PROFILE */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: var(--white);
+            padding: 6px 16px 6px 6px;
+            border-radius: 30px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .user-avatar {
+            width: 35px;
+            height: 35px;
+            background: var(--brand-green);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+        }
+
+
+        /* CHATBOT KNOWLEDGE PAGE */
+        .ck-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; max-width: 980px; }
+        .card { background: var(--white); border: 1px solid #e2e8f0; border-radius: 16px; padding: 1.5rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+        .card h2 { font-size: 1.05rem; color: var(--brand-dark); margin-bottom: 0.25rem; }
+        .card .hint { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem; line-height: 1.45; }
+        .field { margin-bottom: 0.9rem; }
+        .field label { display: block; font-size: 0.8rem; font-weight: 600; color: #334155; margin-bottom: 6px; }
+        .field input[type="text"], .field textarea, .field select, .ck-search {
+            width: 100%; padding: 0.65rem 0.85rem; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; font-size: 0.92rem; background: #fff; color: var(--text-main); box-sizing: border-box;
+        }
+        .field textarea { min-height: 110px; resize: vertical; line-height: 1.45; }
+        .field input:focus, .field textarea:focus, .field select:focus, .ck-search:focus { outline: 2px solid #bbf7d0; border-color: var(--brand-green); }
+        .field .sub { font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; }
+        .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
+        .btn { border: none; border-radius: 10px; padding: 0.65rem 1rem; font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
+        .btn-primary { background: var(--brand-green); color: #fff; }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+        .btn-light { background: #f1f5f9; color: #334155; }
+        .btn-danger { background: #fee2e2; color: #b91c1c; }
+        .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 0.5rem; }
+        .alert { border-radius: 12px; padding: 10px 14px; font-size: 0.86rem; line-height: 1.45; margin-bottom: 0.9rem; display: none; }
+        .alert.show { display: block; }
+        .alert-error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+        .alert-ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+        .ck-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 0.9rem; }
+        .ck-toolbar .ck-search { flex: 1; min-width: 200px; }
+        .ck-item { border: 1px solid #e2e8f0; border-radius: 12px; padding: 0.85rem 1rem; margin-bottom: 0.7rem; background: #fff; }
+        .ck-item.inactive { background: #f8fafc; opacity: 0.75; }
+        .ck-q { font-weight: 700; color: var(--brand-dark); font-size: 0.93rem; }
+        .ck-a { color: #334155; font-size: 0.88rem; margin-top: 4px; line-height: 1.45; white-space: pre-wrap; }
+        .ck-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; font-size: 0.74rem; color: var(--text-muted); }
+        .pill { border-radius: 999px; padding: 2px 9px; font-weight: 600; background: #f1f5f9; color: #475569; }
+        .pill.off { background: #fef3c7; color: #92400e; }
+        .ck-btns { display: flex; gap: 8px; margin-top: 10px; }
+        .ck-btns .btn { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
+        .ck-empty { text-align: center; color: var(--text-muted); padding: 1.5rem 0; font-size: 0.9rem; }
+        @media (max-width: 640px) { .row2 { grid-template-columns: 1fr; } }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1200;
+            padding: 1rem;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal-card {
+            width: 100%;
+            max-width: 420px;
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 20px 40px rgba(2, 6, 23, 0.2);
+        }
+        .modal-title { font-size: 1.1rem; font-weight: 700; color: var(--brand-dark); margin-bottom: 0.6rem; }
+        .modal-text { font-size: 0.92rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 1.25rem; }
+        .modal-actions { display: flex; gap: 0.75rem; justify-content: flex-end; }
+        .modal-btn {
+            border: none;
+            border-radius: 10px;
+            padding: 0.65rem 1rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .modal-btn-cancel { background: #f1f5f9; color: #334155; }
+        .modal-btn-confirm { background: #e11d48; color: white; }
+
+    </style>
+</head>
+<body>
+
+    <script src="../shared/sidebar.js" data-portal="staff"></script>
+    <script src="../shared/user-badge.js"></script>
+
+    <main>
+        <div class="top-bar">
+            <div>
+                <h1 style="color: var(--brand-dark); font-weight: 800; font-size: 1.75rem;">Chatbot Knowledge</h1>
+                <p style="color: var(--text-muted); font-size: 0.9rem;">Teach SB Assistant about Barangay Burgos. Changes are live right away.</p>
+            </div>
+
+            <user-badge></user-badge>
+        </div>
+
+        <div class="ck-wrap">
+            <div class="card">
+                <h2 id="formHeading">Add something the chatbot should know</h2>
+                <p class="hint">Write it the way you would explain it to a resident. The chatbot only repeats what is written here, so only add facts you are sure about. Office hours, contact details, fees and required documents come from Portal Configuration and the service list, so you do not need to add those.</p>
+
+                <div id="formError" class="alert alert-error" role="alert"></div>
+                <div id="formOk" class="alert alert-ok" role="status"></div>
+
+                <div class="field">
+                    <label for="ckQuestion">Question residents might ask</label>
+                    <input type="text" id="ckQuestion" maxlength="300" autocomplete="off" placeholder="e.g. Who is the Punong Barangay? / Sino ang kapitan?">
+                </div>
+                <div class="field">
+                    <label for="ckAnswer">Answer</label>
+                    <textarea id="ckAnswer" maxlength="2000" placeholder="e.g. The Punong Barangay of Barangay Burgos is ..."></textarea>
+                    <div class="sub"><span id="ckCount">0</span> / 2000 characters</div>
+                </div>
+                <div class="row2">
+                    <div class="field">
+                        <label for="ckKeywords">Keywords (separated by commas)</label>
+                        <input type="text" id="ckKeywords" maxlength="400" autocomplete="off" placeholder="kapitan, captain, punong barangay">
+                        <div class="sub">Words residents may use, in English and Filipino. This helps the chatbot find the entry.</div>
+                    </div>
+                    <div class="field">
+                        <label for="ckCategory">Topic</label>
+                        <select id="ckCategory">
+                            <option value="general">About the barangay (general)</option>
+                            <option value="service_request">Service requests</option>
+                            <option value="document">Documents and requirements</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="button" class="btn btn-primary" id="saveBtn">Save</button>
+                    <button type="button" class="btn btn-light" id="cancelBtn" hidden>Cancel editing</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>What the chatbot knows (<span id="ckTotal">0</span>)</h2>
+                <p class="hint">Turn an entry off to stop the chatbot from using it without deleting it.</p>
+                <div class="ck-toolbar">
+                    <input type="text" id="ckSearch" class="ck-search" placeholder="Search questions, answers or keywords…" autocomplete="off">
+                    <select id="ckFilter" class="ck-search" style="flex:0 0 auto;width:auto;">
+                        <option value="all">All topics</option>
+                        <option value="general">About the barangay</option>
+                        <option value="service_request">Service requests</option>
+                        <option value="document">Documents and requirements</option>
+                    </select>
+                </div>
+                <div id="ckList"><div class="ck-empty">Loading…</div></div>
+            </div>
+        </div>
+    </main>
+
+    <div id="logoutModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="logoutModalTitle">
+        <div class="modal-card">
+            <h2 class="modal-title" id="logoutModalTitle">Confirm Logout</h2>
+            <p class="modal-text">Are you sure you want to logout?</p>
+            <div class="modal-actions">
+                <button type="button" class="modal-btn modal-btn-cancel" id="logoutCancelBtn">Cancel</button>
+                <button type="button" class="modal-btn modal-btn-confirm" id="logoutConfirmBtn">Logout</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../shared/routes.js"></script>
+    <script src="../shared/maintenance-check.js"></script>
+    <script src="../shared/admin-access.js"></script>
+    <script>
+        const API_BASE_URL = (typeof window.API_BASE_URL === "string" && window.API_BASE_URL.trim()) || "";
+        const COMMON_ROUTES = window.APP_ROUTES?.common || { landing: "../index.html" };
+        const TOPIC_LABEL = { general: "About the barangay", service_request: "Service requests", document: "Documents and requirements" };
+
+        function getAdminAccessToken() {
+            try {
+                const raw = sessionStorage.getItem("adminAuth");
+                if (!raw) return null;
+                return JSON.parse(raw)?.session?.accessToken || null;
+            } catch (_e) { return null; }
+        }
+        async function adminFetch(path, options = {}) {
+            const token = getAdminAccessToken();
+            const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+            if (token) headers.Authorization = `Bearer ${token}`;
+            return fetch(`${API_BASE_URL}${path}`, { cache: "no-store", ...options, headers });
+        }
+
+        const $ = (id) => document.getElementById(id);
+        let entries = [];
+        let editingId = null;
+
+        function showMsg(kind, text) {
+            $("formError").classList.remove("show"); $("formOk").classList.remove("show");
+            const box = $(kind === "error" ? "formError" : "formOk");
+            box.textContent = text; box.classList.add("show");
+        }
+        function clearMsg() { $("formError").classList.remove("show"); $("formOk").classList.remove("show"); }
+
+        function resetForm() {
+            editingId = null;
+            $("ckQuestion").value = ""; $("ckAnswer").value = ""; $("ckKeywords").value = ""; $("ckCategory").value = "general";
+            $("ckCount").textContent = "0";
+            $("formHeading").textContent = "Add something the chatbot should know";
+            $("saveBtn").textContent = "Save"; $("cancelBtn").hidden = true;
+        }
+
+        function render() {
+            const q = $("ckSearch").value.trim().toLowerCase();
+            const topic = $("ckFilter").value;
+            const shown = entries.filter((e) => (topic === "all" || e.category === topic) &&
+                (!q || `${e.question} ${e.answer} ${e.keywords.join(" ")}`.toLowerCase().includes(q)));
+            $("ckTotal").textContent = String(entries.length);
+            const list = $("ckList");
+            list.textContent = "";
+            if (!shown.length) {
+                const empty = document.createElement("div");
+                empty.className = "ck-empty";
+                empty.textContent = entries.length ? "Nothing matches your search." : "No entries yet. Add the first one above.";
+                list.appendChild(empty);
+                return;
+            }
+            shown.forEach((e) => {
+                const item = document.createElement("div");
+                item.className = "ck-item" + (e.isActive ? "" : " inactive");
+                const qEl = document.createElement("div"); qEl.className = "ck-q"; qEl.textContent = e.question;
+                const aEl = document.createElement("div"); aEl.className = "ck-a"; aEl.textContent = e.answer;
+                const meta = document.createElement("div"); meta.className = "ck-meta";
+                const topicPill = document.createElement("span"); topicPill.className = "pill"; topicPill.textContent = TOPIC_LABEL[e.category] || e.category;
+                meta.appendChild(topicPill);
+                if (!e.isActive) { const off = document.createElement("span"); off.className = "pill off"; off.textContent = "Turned off"; meta.appendChild(off); }
+                if (e.keywords.length) { const kw = document.createElement("span"); kw.textContent = "Keywords: " + e.keywords.join(", "); meta.appendChild(kw); }
+                const btns = document.createElement("div"); btns.className = "ck-btns";
+                const mk = (label, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn " + cls; b.textContent = label; b.addEventListener("click", fn); btns.appendChild(b); };
+                mk("Edit", "btn-light", () => startEdit(e));
+                mk(e.isActive ? "Turn off" : "Turn on", "btn-light", () => toggleActive(e));
+                mk("Delete", "btn-danger", () => removeEntry(e));
+                item.append(qEl, aEl, meta, btns);
+                list.appendChild(item);
+            });
+        }
+
+        async function loadEntries() {
+            try {
+                const res = await adminFetch("/admin/faq-entries");
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok || !json.ok) throw new Error(json.message || "Unable to load.");
+                entries = json.entries;
+                render();
+            } catch (err) {
+                const list = $("ckList"); list.textContent = "";
+                const d = document.createElement("div"); d.className = "ck-empty"; d.textContent = err.message || "Unable to load the entries.";
+                list.appendChild(d);
+            }
+        }
+
+        function startEdit(e) {
+            editingId = e.id;
+            $("ckQuestion").value = e.question; $("ckAnswer").value = e.answer;
+            $("ckKeywords").value = e.keywords.join(", "); $("ckCategory").value = e.category;
+            $("ckCount").textContent = String(e.answer.length);
+            $("formHeading").textContent = "Edit this entry";
+            $("saveBtn").textContent = "Save changes"; $("cancelBtn").hidden = false;
+            clearMsg();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        async function save() {
+            clearMsg();
+            const body = {
+                question: $("ckQuestion").value.trim(),
+                answer: $("ckAnswer").value.trim(),
+                keywords: $("ckKeywords").value,
+                category: $("ckCategory").value
+            };
+            if (body.question.length < 3 || body.answer.length < 3) { showMsg("error", "Please fill in both the question and the answer."); return; }
+            $("saveBtn").disabled = true;
+            try {
+                const res = await adminFetch(editingId ? `/admin/faq-entries/${encodeURIComponent(editingId)}` : "/admin/faq-entries", {
+                    method: editingId ? "PATCH" : "POST", body: JSON.stringify(body)
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok || !json.ok) { showMsg("error", json.message || "Unable to save the entry."); return; }
+                const wasEdit = Boolean(editingId);
+                resetForm();
+                showMsg("ok", wasEdit ? "Changes saved. The chatbot uses them right away." : "Added. The chatbot can use it right away.");
+                await loadEntries();
+            } catch (_e) {
+                showMsg("error", "Unable to reach the server. Please try again.");
+            } finally { $("saveBtn").disabled = false; }
+        }
+
+        async function toggleActive(e) {
+            const res = await adminFetch(`/admin/faq-entries/${encodeURIComponent(e.id)}`, { method: "PATCH", body: JSON.stringify({ isActive: !e.isActive }) });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || !json.ok) { showMsg("error", json.message || "Unable to update the entry."); return; }
+            await loadEntries();
+        }
+
+        async function removeEntry(e) {
+            if (!window.confirm(`Delete this entry?\n\n"${e.question}"`)) return;
+            const res = await adminFetch(`/admin/faq-entries/${encodeURIComponent(e.id)}`, { method: "DELETE" });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || !json.ok) { showMsg("error", json.message || "Unable to delete the entry."); return; }
+            if (editingId === e.id) resetForm();
+            await loadEntries();
+        }
+
+        $("saveBtn").addEventListener("click", save);
+        $("cancelBtn").addEventListener("click", () => { resetForm(); clearMsg(); });
+        $("ckAnswer").addEventListener("input", () => { $("ckCount").textContent = String($("ckAnswer").value.length); });
+        $("ckSearch").addEventListener("input", render);
+        $("ckFilter").addEventListener("change", render);
+
+        (async function init() {
+            const auth = await window.SB_ADMIN_ACCESS?.requireRole?.("staff");
+            if (!auth) return;
+            loadEntries();
+        })();
+
+        const logoutModal = $("logoutModal");
+        function handleLogout(event) { event?.preventDefault?.(); logoutModal.classList.add("show"); }
+        function closeLogoutModal() { logoutModal.classList.remove("show"); }
+        $("logoutCancelBtn")?.addEventListener("click", closeLogoutModal);
+        logoutModal?.addEventListener("click", (event) => { if (event.target === logoutModal) closeLogoutModal(); });
+        document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeLogoutModal(); });
+        $("logoutConfirmBtn")?.addEventListener("click", () => {
+            closeLogoutModal();
+            if (window.APP_NAV?.logout) { window.APP_NAV.logout(); return; }
+            sessionStorage.removeItem("adminAuth");
+            window.location.href = COMMON_ROUTES.landing;
+        });
+    </script>
+</body>
+</html>
