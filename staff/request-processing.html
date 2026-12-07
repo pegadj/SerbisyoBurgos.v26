@@ -470,6 +470,7 @@
                     <div class="info-item"><label>Date Filed</label><p id="fieldDateFiled">Loading…</p></div>
                     <div class="info-item info-item--span-full info-item--multiline"><label>Resident Name</label><p id="fieldResident">Loading…</p></div>
                     <div class="info-item info-item--span-full info-item--multiline"><label>Subject</label><p id="fieldSubject">Loading…</p></div>
+                    <div class="info-item info-item--span-full" id="fieldFormWrap" hidden><label>Application form (answered by the resident)</label><div id="fieldFormAnswers" style="font-size:.9rem;line-height:1.6;"></div></div>
                 </div>
                 <div id="generateDocWrap" style="display: none; margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid #f1f5f9;">
                     <a id="generateDocLink" class="btn-generate-doc" href="document-generator.html">
@@ -477,6 +478,7 @@
                         <span id="generateDocLabel">Generate document</span>
                     </a>
                     <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 8px;">Opens the Document Generator pre-filled with this resident’s details.</p>
+                    <div id="generateExtraLinks" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;"></div>
                 </div>
             </div>
 
@@ -892,6 +894,10 @@
 
         function documentTemplateFor(r) {
             const svcName = String((r && (r.serviceType || r.title)) || "").trim().toLowerCase();
+            // Services that print a different certificate per purpose (e.g. Barangay Certification - Residency)
+            const byPurpose = r && r.purpose ? `${svcName} - ${String(r.purpose).trim().toLowerCase()}` : "";
+            const variant = byPurpose && customTemplateNames.find((n) => String(n).trim().toLowerCase() === byPurpose);
+            if (variant) return variant;
             const custom = customTemplateNames.find((n) => String(n).trim().toLowerCase() === svcName);
             if (custom) return custom;
             if (r && r.documentTemplate) return r.documentTemplate;
@@ -913,6 +919,25 @@
 
             const subjectEl = document.getElementById("fieldSubject");
             if (subjectEl) subjectEl.textContent = subject;
+            // Application form: what the resident filled in for services that have one (e.g. First Time Jobseeker).
+            const formWrap = document.getElementById("fieldFormWrap");
+            const formBox = document.getElementById("fieldFormAnswers");
+            if (formWrap && formBox) {
+                const answers = !isAppointment && Array.isArray(request.formAnswers) ? request.formAnswers : [];
+                formBox.textContent = "";
+                answers.forEach((a) => {
+                    const line = document.createElement("div");
+                    const label = document.createElement("strong");
+                    label.textContent = `${a.label}: `;
+                    let shown = String(a.value ?? "");
+                    if (a.type === "date" && /^\d{4}-\d{2}-\d{2}$/.test(shown)) {
+                        shown = new Date(`${shown}T12:00:00`).toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" });
+                    }
+                    line.append(label, document.createTextNode(shown));
+                    formBox.appendChild(line);
+                });
+                formWrap.hidden = !answers.length;
+            }
             const residentEl = document.getElementById("fieldResident");
             if (residentEl) residentEl.textContent = request.residentName || "Resident (name unavailable)";
             const dateFiledEl = document.getElementById("fieldDateFiled");
@@ -944,8 +969,23 @@
                 if (allowed && template && currentStatus !== "Rejected" && request.id) {
                     genLink.href = `document-generator.html?requestId=${encodeURIComponent(request.id)}&referenceNo=${encodeURIComponent(request.referenceNo || "")}&template=${encodeURIComponent(template)}`;
                     const label = document.getElementById("generateDocLabel");
-                    if (label) label.textContent = `Generate ${template}`;
+                    const isJobseeker = /first time jobseeker$/i.test(template);   // one step-by-step screen: form -> oath -> certificate
+                    if (label) label.textContent = isJobseeker ? "Generate First Time Jobseeker documents" : `Generate ${template}`;
                     genWrap.style.display = "block";
+                    // Other printable forms of the same service (e.g. Personal Information Sheet, Oath of Undertaking).
+                    const extraBox = document.getElementById("generateExtraLinks");
+                    if (extraBox) {
+                        extraBox.textContent = "";
+                        const prefix = `${template} - `.toLowerCase();
+                        customTemplateNames.filter((n) => !isJobseeker && String(n).toLowerCase().startsWith(prefix)).forEach((n) => {
+                            const a = document.createElement("a");
+                            a.className = "btn-generate-doc";
+                            a.style.cssText = "font-size:.8rem;padding:.5rem .8rem;";
+                            a.href = `document-generator.html?requestId=${encodeURIComponent(request.id)}&referenceNo=${encodeURIComponent(request.referenceNo || "")}&template=${encodeURIComponent(n)}`;
+                            a.textContent = `Print: ${n.slice(prefix.length)}`;
+                            extraBox.appendChild(a);
+                        });
+                    }
                 } else {
                     genWrap.style.display = "none";
                 }

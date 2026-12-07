@@ -286,9 +286,9 @@
 
         /* MODAL STYLES */
         .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 2000; }
-        .modal-content { background: white; width: 850px; border-radius: 24px; padding: 2.5rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+        .modal-content { background: white; width: 100%; max-width: 850px; border-radius: 24px; padding: 2.5rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
         
-        .delete-modal { width: 420px; text-align: center; }
+        .delete-modal { width: 100%; max-width: 420px; text-align: center; }
         .delete-icon-large { width: 64px; height: 64px; background: #fee2e2; color: var(--danger-red); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem; }
 
         .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin: 1.5rem 0; }
@@ -591,6 +591,8 @@
                     <input type="hidden" id="reqPurpose">
                     <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">What the document is for. It is printed on certificates such as the Barangay Clearance.</p>
                 </div>
+
+                <div id="reqFormFields" style="display:none;"></div>
 
                 <div class="form-group">
                     <label>Supporting Documents</label>
@@ -1275,10 +1277,7 @@ async function populateResidentNameField() {
                     labels.map((l) => `<option value="${escapeHtmlText(l)}">${escapeHtmlText(l)}</option>`).join("");
             };
             let labels;
-            if (ownPurposes.length) {
-                // this service has its own purposes (set by staff in Service Management); "Others" is always offered last
-                labels = [...ownPurposes, PURPOSE_OTHER];
-            } else try {
+            try {
                 const response = await residentApiFetch(`${API_BASE_URL}/reason-options/${kind}`);
                 const result = await response.json();
                 if (!response.ok || !result?.ok || !Array.isArray(result.options) || !result.options.length) throw new Error("bad response");
@@ -1291,6 +1290,7 @@ async function populateResidentNameField() {
             fill(labels);
             purposeListKind = kind;
             setPurposeUI(previous);
+            renderServiceForm();   // the questions can depend on the purpose
         }
         function syncPurposeHidden() {
             const sel = document.getElementById("reqPurposeSel"), other = document.getElementById("reqPurposeOther"), hid = document.getElementById("reqPurpose");
@@ -1311,7 +1311,7 @@ async function populateResidentNameField() {
             syncPurposeHidden();
         }
         window.SB_SELECT_BELOW?.enhance(document.getElementById("reqPurposeSel"));   // list always opens below the field
-        document.getElementById("reqPurposeSel")?.addEventListener("change", () => { syncPurposeHidden(); if (document.getElementById("reqPurposeSel").value === PURPOSE_OTHER) document.getElementById("reqPurposeOther")?.focus(); });
+        document.getElementById("reqPurposeSel")?.addEventListener("change", () => { renderServiceForm(); syncPurposeHidden(); if (document.getElementById("reqPurposeSel").value === PURPOSE_OTHER) document.getElementById("reqPurposeOther")?.focus(); });
         document.getElementById("reqPurposeOther")?.addEventListener("input", syncPurposeHidden);
 
         // ---- Service info: processing time + validity + requirements ----
@@ -1322,6 +1322,132 @@ async function populateResidentNameField() {
             bits.push(`Valid for: <b>${escapeHtmlText(svc.validity || "Not specified")}</b>`);
             return bits.join(" · ");
         }
+        // ---- application form of the selected service (e.g. First Time Jobseeker): the questions come from the service ----
+        function currentServiceFormFields() {
+            const sel = document.getElementById("reqType");
+            const svc = serviceCatalogCache.find((x) => String(x.name || "").trim() === (sel?.value || ""));
+            const base = Array.isArray(svc?.formFields) ? svc.formFields : [];
+            const chosen = (document.getElementById("reqPurposeSel")?.value || "").trim().toLowerCase();
+            const variant = chosen && Array.isArray(svc?.purposeForms) ? svc.purposeForms.find((p) => String(p.label).trim().toLowerCase() === chosen) : null;
+            return variant && Array.isArray(variant.formFields) ? base.concat(variant.formFields) : base;
+        }
+        function formAgeFromBirthDate(iso) {
+            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+            if (!m) return "";
+            const now = new Date();
+            let age = now.getFullYear() - +m[1];
+            if (now.getMonth() + 1 < +m[2] || (now.getMonth() + 1 === +m[2] && now.getDate() < +m[3])) age -= 1;
+            return age >= 0 && age < 130 ? String(age) : "";
+        }
+        function renderServiceForm() {
+            const box = document.getElementById("reqFormFields");
+            if (!box) return;
+            const fields = currentServiceFormFields();
+            const typed = {};
+            box.querySelectorAll("[data-key]").forEach((el) => { typed[el.dataset.key] = el.value; });
+            box.textContent = "";
+            if (!fields.length) { box.style.display = "none"; return; }
+            box.style.display = "block";
+            const head = document.createElement("div");
+            head.style.cssText = "border-top:1px solid #e2e8f0; margin:1.25rem 0 .75rem; padding-top:1rem;";
+            const title = document.createElement("div");
+            title.style.cssText = "font-weight:700; color:var(--brand-dark);";
+            title.textContent = "Application form";
+            const note = document.createElement("p");
+            note.style.cssText = "font-size:.8rem; color:var(--text-muted); margin-top:4px; line-height:1.45;";
+            note.textContent = "Fill in your details now to save time. You will sign the printed copy in person at the barangay hall, so please bring a valid ID.";
+            head.append(title, note);
+            box.appendChild(head);
+            fields.forEach((f) => {
+                const group = document.createElement("div");
+                group.className = "form-group";
+                const label = document.createElement("label");
+                label.setAttribute("for", "ff_" + f.key);
+                label.textContent = f.label + (f.required ? " *" : "");
+                let input;
+                if (f.type === "choice" || f.type === "yesno") {
+                    input = document.createElement("select");
+                    const ph = document.createElement("option");
+                    ph.value = ""; ph.textContent = "Select…"; ph.disabled = true; ph.selected = true;
+                    input.appendChild(ph);
+                    (f.type === "yesno" ? ["Yes", "No"] : f.options || []).forEach((o) => {
+                        const opt = document.createElement("option"); opt.value = o; opt.textContent = o; input.appendChild(opt);
+                    });
+                } else {
+                    input = document.createElement("input");
+                    input.type = f.type === "date" ? "date" : f.type === "number" ? "number" : "text";
+                    if (f.type === "number") { input.min = String(Number.isFinite(f.min) ? f.min : 0); if (Number.isFinite(f.max)) input.max = String(f.max); input.step = "1"; input.inputMode = "numeric"; }
+                    if (f.type === "date") input.max = localDateISO();
+                    if (f.type === "text") input.maxLength = 300;
+                    input.autocomplete = "off";
+                }
+                input.id = "ff_" + f.key;
+                input.dataset.key = f.key;
+                if (typed[f.key]) {
+                    input.value = typed[f.key];
+                    if (input.tagName === "SELECT" && input.value !== typed[f.key]) input.selectedIndex = 0;   // that answer is not on this list
+                }
+                group.append(label, input);
+                if (f.hint) {
+                    const hint = document.createElement("p");
+                    hint.style.cssText = "font-size:.75rem; color:var(--text-muted); margin-top:4px;";
+                    hint.textContent = f.hint;
+                    group.appendChild(hint);
+                }
+                box.appendChild(group);
+            });
+            // Age follows the birth date when both are asked.
+            const dob = document.getElementById("ff_DATE_OF_BIRTH"), age = document.getElementById("ff_AGE");
+            if (dob && age) dob.addEventListener("change", () => { const a = formAgeFromBirthDate(dob.value); if (a) age.value = a; });
+            applyProfileDefaults();
+        }
+        // ---- pre-fill Name, Birthdate, Age and Sex/Gender from the resident's own record in Resident Profiling ----
+        let formProfilePromise = null;
+        function loadFormProfile() {
+            if (!formProfilePromise) {
+                formProfilePromise = residentApiFetch(`${API_BASE_URL}/resident/profile`)
+                    .then((r) => (r.ok ? r.json() : null))
+                    .catch(() => null);
+            }
+            return formProfilePromise;
+        }
+        async function applyProfileDefaults() {
+            const box = document.getElementById("reqFormFields");
+            if (!box || !box.querySelector("[data-key]")) return;
+            const prof = await loadFormProfile();
+            if (!prof) return;
+            const age = formAgeFromBirthDate(prof.birthDate);
+            const known = { FULL_NAME: prof.fullName, DATE_OF_BIRTH: prof.birthDate, AGE: age, GENDER: prof.sex };
+            Object.keys(known).forEach((key) => {
+                const value = String(known[key] || "").trim();
+                const el = document.getElementById("ff_" + key);
+                if (!value || !el) return;
+                el.value = value;
+                if (el.tagName === "SELECT") { if (el.value !== value) return; el.disabled = true; } else { el.readOnly = true; }
+                el.style.background = "#f1f5f9";
+                el.title = "Filled in from your resident profile";
+                if (!el.parentElement.querySelector(".ff-from-profile")) {
+                    const note = document.createElement("p");
+                    note.className = "ff-from-profile";
+                    note.style.cssText = "font-size:.75rem; color:var(--text-muted); margin-top:4px;";
+                    note.textContent = "Filled in from your resident profile. If this is wrong, please ask the barangay staff to correct your record.";
+                    el.parentElement.appendChild(note);
+                }
+            });
+        }
+        /** Returns { values } for the payload, or { error, focusId } when a required question is empty. */
+        function collectServiceForm() {
+            const fields = currentServiceFormFields();
+            const values = {};
+            for (const f of fields) {
+                const el = document.getElementById("ff_" + f.key);
+                const v = (el?.value || "").trim();
+                if (!v && f.required) return { error: `Please fill in "${f.label}".`, focusId: "ff_" + f.key };
+                if (v) values[f.key] = v;
+            }
+            return { values };
+        }
+
         function renderServiceInfo() {
             const sel = document.getElementById("reqType"), box = document.getElementById("reqServiceInfo");
             if (!sel || !box) return;
@@ -1330,7 +1456,7 @@ async function populateResidentNameField() {
             box.innerHTML = describeService(svc) + (svc.requiredDocuments ? `<br>Bring: ${escapeHtmlText(svc.requiredDocuments)}` : "");
             box.style.display = "block";
         }
-        document.getElementById("reqType")?.addEventListener("change", () => { renderServiceInfo(); void loadPurposeOptions(); });
+        document.getElementById("reqType")?.addEventListener("change", () => { renderServiceInfo(); renderServiceForm(); void loadPurposeOptions(); });
         function renderCertificateCards(list) {
             const card = document.getElementById("certInfoCard"), grid = document.getElementById("certInfoGrid");
             if (!card || !grid) return;
@@ -1375,6 +1501,7 @@ async function populateResidentNameField() {
                     })
                 ].join("");
                 sel.innerHTML = opts;
+                renderServiceForm();
             } catch (_err) {
                 sel.innerHTML =
                     '<option value="" disabled selected>Could not load services. Try again later.</option>';
@@ -1414,6 +1541,8 @@ async function populateResidentNameField() {
             }
             if (match) {
                 sel.value = match.value;
+                renderServiceInfo();
+                renderServiceForm();
                 return true;
             }
             return false;
@@ -1624,9 +1753,16 @@ function isCancellableRequest(status) {
                 (onOther ? document.getElementById('reqPurposeOther') : document.getElementById('reqPurposeSel'))?.focus();
                 return;
             }
+            const formResult = collectServiceForm();
+            if (formResult.error) {
+                openFeedbackModal("Application form", formResult.error);
+                document.getElementById(formResult.focusId)?.focus();
+                return;
+            }
             const payload = {
                 title: serviceType,
                 serviceType,
+                formAnswers: formResult.values,
                 preferredDate: preferredDate || "",
                 preferredTimeSlot: preferredDate ? preferredTimeSlot : "",
                 purpose: purposeValue,

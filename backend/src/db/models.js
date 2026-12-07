@@ -76,7 +76,7 @@ const ServiceRequest = defineModel({
   table: 'service_requests',
   fields: {
     referenceNo: 'text', title: 'text', serviceType: 'text', purpose: 'text', preferredDate: 'date',
-    preferredTimeSlot: 'text', status: 'text', statusTimeline: timeline, residentUserId: 'uuid',
+    preferredTimeSlot: 'text', status: 'text', statusTimeline: timeline, residentUserId: 'uuid', formAnswers: 'jsonb',
     createdAt: 'ts', updatedAt: 'ts',
   },
 });
@@ -86,7 +86,7 @@ const ServiceCatalog = defineModel({
   table: 'service_catalog',
   fields: {
     serviceName: 'text', requiredDocuments: S, processingTime: 'text', validity: S, purposes: 'texts', status: 'text',
-    templateHtml: S, templateFileName: S, templateUpdatedAt: 'ts',
+    templateHtml: S, templateFileName: S, templateUpdatedAt: 'ts', formFields: 'jsonb', extraTemplates: 'jsonb',
     archivedAt: 'ts', createdAt: 'ts', updatedAt: 'ts',
   },
 });

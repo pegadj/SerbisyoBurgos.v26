@@ -177,7 +177,11 @@
             justify-content: center;
             align-items: flex-start;
             overflow: hidden;
-            min-height: calc(11in * 0.58 + 4rem);
+            min-height: calc(11in * var(--pv-scale, 0.58) + 4rem);
+        }
+        /* Wide screens: the preview stays beside the form while it scrolls, and scrolls inside itself when taller than the screen. */
+        @media (min-width: 1201px) {
+            .preview-panel { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); min-height: 0; overflow: hidden; padding: 1rem; }
         }
 
         /* THE CERTIFICATE — US Letter, laid out to match the barangay's Word templates */
@@ -189,9 +193,9 @@
             position: relative;
             color: #000;
             flex-shrink: 0;
-            transform: scale(0.58);
+            transform: scale(var(--pv-scale, 0.58));
             transform-origin: top center;
-            margin-bottom: calc(-11in * 0.42);
+            margin-bottom: calc(-11in * (1 - var(--pv-scale, 0.58)));
             font-family: 'Bookman Old Style', 'Bookman', 'URW Bookman', 'ITC Bookman', 'Palatino Linotype', Georgia, serif;
             overflow: hidden;
             -webkit-print-color-adjust: exact;
@@ -297,7 +301,20 @@
         .cc-body table { border-collapse: collapse; width: 100%; margin-bottom: 0.12in; }
         .cc-body td, .cc-body th { border: 1px solid #000; padding: 2px 6px; vertical-align: top; }
         .cc-body .ph { font-weight: 700; }
+        /* Layout helpers a template may use (class="..."): a tighter page and borderless signature blocks */
+        .cc-body .compact { font-size: 10.5pt; line-height: 1.3; }
+        .cc-body .compact p { margin-bottom: 0.08in; }
+        .cc-body .compact li { margin-bottom: 0.02in; text-align: justify; }
+        .cc-body .compact ol, .cc-body .compact ul { margin-bottom: 0.08in; }
+        .cc-body p.noindent { text-indent: 0; }
+        .cc-body table.sign-table { margin-top: 0.1in; }
+        .cc-body table.sign-table td { border: 0; padding: 0 0.1in; width: 50%; text-align: center; vertical-align: bottom; }
+        .cc-body table.sign-table td.left { text-align: left; }
+        .cc-body .sig-space { height: 0.3in; }
+        .cc-body .sig-line { border-top: 1px solid #000; margin: 0 0.3in; padding-top: 2px; }
         .cc-sign { margin: 0.45in 0 0 3.55in; width: 3.2in; text-align: center; }
+        .cc-foot { left: 0.55in; top: 9.78in; z-index: 2; font-family: Calibri, Carlito, Arial, sans-serif; font-size: 10pt; line-height: 1.3; }
+        .cc-foot .ph { font-weight: 400; }
 
         /* Print: exactly one Letter page, nothing else */
         @page { size: 8.5in 11in; margin: 0; }
@@ -334,6 +351,17 @@
         .req { color: #dc2626; font-weight: 700; margin-left: 2px; }
         .form-group input.invalid, .form-group select.invalid { border-color: #dc2626; background: #fef2f2; }
         #missingNotice { display: none; margin-top: 1rem; padding: 0.75rem 1rem; border-radius: 10px; font-size: 0.85rem; line-height: 1.5; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+        /* First Time Jobseeker step-by-step */
+        .js-stepper { display: flex; gap: 6px; margin-bottom: 1rem; flex-wrap: wrap; }
+        .js-step { flex: 1 1 0; min-width: 96px; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1.5px solid #e2e8f0; border-radius: 10px; background: #fff; color: #64748b; font-size: 0.78rem; font-weight: 600; cursor: pointer; text-align: left; font-family: inherit; }
+        .js-step .n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #e2e8f0; color: #475569; display: grid; place-items: center; font-size: 0.75rem; }
+        .js-step.active { border-color: #16a34a; background: #f0fdf4; color: #14532d; }
+        .js-step.active .n { background: #16a34a; color: #fff; }
+        .js-nav { display: flex; gap: 10px; margin-top: 0.75rem; }
+        .js-btn { flex: 1; padding: 0.75rem 1rem; border-radius: 10px; font-weight: 700; font-size: 0.9rem; cursor: pointer; font-family: inherit; border: 1.5px solid #16a34a; }
+        .js-back { background: #fff; color: #166534; }
+        .js-next { background: #fff; color: #166534; }
+        .js-btn:hover { background: #f0fdf4; }
         .btn-generate:disabled { background: #94a3b8; cursor: not-allowed; opacity: 0.8; }
         .field-hint { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.35rem; line-height: 1.4; }
         .form-section-title { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); margin: 0.25rem 0 0.9rem; padding-top: 1rem; border-top: 1px solid var(--border); }
@@ -399,9 +427,11 @@
         <div class="generator-container">
             <div class="config-panel">
                 <div id="prefillNotice" role="status" style="display:none; margin-bottom:1rem; padding:0.75rem 1rem; border-radius:10px; font-size:0.85rem; line-height:1.5;"></div>
-                <div class="form-group">
+                <!-- First Time Jobseeker: Application form -> Oath of Undertaking -> Certificate, all in one place -->
+                <div id="jsStepper" class="js-stepper" style="display:none;" aria-label="First Time Jobseeker documents"></div>
+                <div class="form-group" id="docTypeGroup">
                     <label for="docType">Document Type</label>
-                    <select id="docType" onchange="updateFormFields()">
+                    <select id="docType" onchange="onDocTypeChange()">
                         <option value="Barangay Clearance">Barangay Clearance</option>
                         <option value="Certificate of Indigency">Certificate of Indigency</option>
                     </select>
@@ -525,6 +555,10 @@
                 <button class="btn-generate" id="btnPrint" type="button" onclick="printDocument()">
                     🖨️ Print Document
                 </button>
+                <div id="jsNav" class="js-nav" style="display:none;">
+                    <button type="button" id="jsBack" class="js-btn js-back" onclick="jsGo(jsIndex - 1)">&larr; Back</button>
+                    <button type="button" id="jsNext" class="js-btn js-next" onclick="jsGo(jsIndex + 1)">Next &rarr;</button>
+                </div>
                 <p class="field-hint print-hint" style="text-align:center;">All fields marked <span class="req">*</span> must be filled before printing. Prints on Letter (8.5 × 11 in).</p>
             </div>
 
@@ -610,6 +644,8 @@
                                 <div class="doc-sig-title" id="customSigTitle"></div>
                             </div>
                         </div>
+                        <div class="doc-notvalid" id="customSeal" style="left: 0.58in; top: 9.2in; width: 1.29in; height: 0.42in; display: none;">Not Valid without<br>Official Seal</div>
+                        <div class="cc-foot" id="customFoot"></div>
                     </div>
                 </div>
             </div>
@@ -788,16 +824,20 @@ const MONTHS = ["January","February","March","April","May","June","July","August
         let customBuiltFor = "";         // which template the current boxes/body were built for
         let customKeys = [];
         const PHOTO_KEYS = new Set(["PHOTO", "PHOTO_2X2", "PICTURE", "ID_PHOTO", "IMAGE"]);   // {{PHOTO}} in an uploaded Word template prints the 2x2 photo
-        const AUTO_KEYS = ["DATE_ISSUED", "DAY", "ORDINAL", "MONTH", "YEAR", "SIGNATORY_NAME", "SIGNATORY_TITLE", ...PHOTO_KEYS];
+        const AUTO_KEYS = ["DATE_ISSUED", "DAY", "ORDINAL", "MONTH", "YEAR", "VALID_UNTIL", "PLACE_SHORT", "HE_SHE", "HE_SHE_CAP", "HIS_HER", "HIS_HER_CAP", "WRONG_SEX", "SEX_UPPER", "SEX_LOWER", "WRONG_SEX_UPPER", "SIGNATORY_NAME", "SIGNATORY_TITLE", "SECRETARY_NAME", "BARANGAY_NAME", "MUNICIPALITY", "PROVINCE", ...PHOTO_KEYS];
+        let lastDocContext = null;       // { r, req } of the request this page was opened from, so other forms of the same service fill the same way
         const INPUT_LABELS = { FULL_NAME: "Full Name", ADDRESS: "Address", PURPOSE: "Purpose", DATE_OF_BIRTH: "Date of Birth",
-                               PLACE_OF_BIRTH: "Place of Birth", CIVIL_STATUS: "Civil Status", GENDER: "Gender" };
+                               PLACE_OF_BIRTH: "Place of Birth", CIVIL_STATUS: "Civil Status", GENDER: "Gender", OR_NUMBER: "OR Number", CTC_NUMBER: "CTC Number" };
         const ALLOWED_TAGS = new Set(["P","BR","STRONG","B","EM","I","U","H1","H2","H3","H4","H5","H6","UL","OL","LI","TABLE","THEAD","TBODY","TR","TD","TH","SPAN","DIV","SUP","SUB"]);
+        const ALLOWED_CLASSES = new Set(["compact", "noindent", "sign-table", "sig-cell", "sig-space", "sig-line", "left"]);
         const DROP_TAGS = new Set(["SCRIPT","STYLE","IFRAME","OBJECT","EMBED","NOSCRIPT","TEMPLATE"]);
 
         function isCustomType() {
             const o = $("docType").selectedOptions[0];
             return Boolean(o && o.dataset.custom);
         }
+        function isDateKey(k) { return k === "DATE_OF_BIRTH" || /_DATE$/.test(k); }
+        const UPPER_KEYS = new Set(["FULL_NAME", "WARD_NAME", "REQUEST_FOR", "ID_LOST", "REQUESTER_NAME"]);   // printed in capitals
         function prettyKey(k) { return INPUT_LABELS[k] || k.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()); }
         function normKey(s) { return String(s).trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, ""); }
 
@@ -808,6 +848,8 @@ const MONTHS = ["January","February","March","April","May","June","July","August
                 if (n.nodeType !== 1 || DROP_TAGS.has(n.tagName)) return;
                 if (ALLOWED_TAGS.has(n.tagName)) {
                     const el = document.createElement(n.tagName);
+                    const cls = (n.getAttribute("class") || "").split(/\s+/).filter((c) => ALLOWED_CLASSES.has(c));   // layout helpers only
+                    if (cls.length) el.className = cls.join(" ");
                     if (n.tagName === "TD" || n.tagName === "TH") {
                         ["colspan", "rowspan"].forEach((a) => { const v = parseInt(n.getAttribute(a), 10); if (v > 1 && v < 20) el.setAttribute(a, String(v)); });
                     }
@@ -859,12 +901,25 @@ const MONTHS = ["January","February","March","April","May","June","July","August
             const tpl = selectedCustomTemplate();
             if (!tpl || customBuiltFor === tpl.name) return;
             customBuiltFor = tpl.name;
-            const { root, keys } = buildCustomBody(tpl.html);
+            const built = buildCustomBody(tpl.html);
+            const root = built.root;
+            const foot = $("customFoot");
+            foot.textContent = "";
+            let footKeys = [];
+            if (tpl.footerHtml) {   // OR No., CTC No., Issued at / on, validity note
+                const f = buildCustomBody(tpl.footerHtml);
+                footKeys = f.keys;
+                while (f.root.firstChild) foot.appendChild(f.root.firstChild);
+            }
+            $("customSeal").style.display = tpl.sealBox ? "" : "none";
+            const keys = built.keys.concat(footKeys.filter((k) => !built.keys.includes(k)));
             customKeys = keys;
             const body = $("customBody");
             body.textContent = "";
             while (root.firstChild) body.appendChild(root.firstChild);
-            $("customTitle").textContent = tpl.name.toUpperCase();
+            $("customTitle").textContent = (tpl.title || tpl.name).toUpperCase();
+            const signBlock = document.querySelector("#customContent .cc-sign");
+            if (signBlock) signBlock.style.display = tpl.hideSignatory ? "none" : "";   // forms that carry their own signature lines
 
             const inputKeys = keys.filter((k) => !AUTO_KEYS.includes(k));
             customFieldIds = inputKeys;
@@ -881,7 +936,7 @@ const MONTHS = ["January","February","March","April","May","June","July","August
                 star.textContent = "*";
                 label.appendChild(star);
                 const input = document.createElement("input");
-                input.type = k === "DATE_OF_BIRTH" ? "date" : "text";
+                input.type = isDateKey(k) ? "date" : "text";
                 input.id = "cf_" + k;
                 input.addEventListener("input", updatePreview);
                 input.addEventListener("change", updatePreview);
@@ -891,6 +946,13 @@ const MONTHS = ["January","February","March","April","May","June","July","August
             $("customFieldsHint").textContent = inputKeys.length
                 ? "These fields come from the placeholders in the uploaded template."
                 : "This template has no fill-in fields. Only the date and signatory are set below.";
+            if (lastDocContext) fillCustomFields(lastDocContext.r, lastDocContext.req);   // switched to another form of the same request
+        }
+        function validUntil(issue) {   // one year from the date of issue
+            if (!issue) return "";
+            const y = issue.year + 1;
+            const daysInMonth = new Date(y, issue.month + 1, 0).getDate();
+            return longDate({ day: Math.min(issue.day, daysInMonth), month: issue.month, year: y });
         }
 
         function customInputValue(k) {
@@ -898,7 +960,26 @@ const MONTHS = ["January","February","March","April","May","June","July","August
         }
         function updateCustomPreview(issue, sigName, sigTitle) {
             setupCustomTemplate();
+            const site = (window.SB_SITE && window.SB_SITE.get()) || {};
+            // he/she, his/her: from the sex on the form (or the resident's profile) when the template needs them
+            const answered = ((lastDocContext && lastDocContext.req && lastDocContext.req.formAnswers) || []).find((a) => a.key === "GENDER");
+            const sexRaw = (customInputValue("GENDER") || (answered && answered.value) || (lastDocContext && lastDocContext.r && lastDocContext.r.sex) || "").toLowerCase();
+            const male = sexRaw === "male", female = sexRaw === "female";
             const vals = {
+                PLACE_SHORT: site.placeShort || "",
+                HE_SHE: male ? "he" : female ? "she" : "he/she",
+                HE_SHE_CAP: male ? "He" : female ? "She" : "She/He",
+                HIS_HER: male ? "his" : female ? "her" : "his/her",
+                HIS_HER_CAP: male ? "His" : female ? "Her" : "His/Her",
+                WRONG_SEX: male ? "Female" : female ? "Male" : "",
+                WRONG_SEX_UPPER: male ? "FEMALE" : female ? "MALE" : "",
+                SEX_UPPER: male ? "MALE" : female ? "FEMALE" : "",
+                SEX_LOWER: male ? "male" : female ? "female" : "",
+                VALID_UNTIL: validUntil(issue),
+                SECRETARY_NAME: site.secretaryName || "",
+                BARANGAY_NAME: site.barangayName || "",
+                MUNICIPALITY: site.municipality || "",
+                PROVINCE: site.province || "",
                 DATE_ISSUED: issue ? longDate(issue) : "",
                 DAY: issue ? String(issue.day) : "",
                 ORDINAL: issue ? ordinalSuffix(issue.day) : "",
@@ -909,10 +990,10 @@ const MONTHS = ["January","February","March","April","May","June","July","August
             };
             customFieldIds.forEach((k) => {
                 const v = customInputValue(k);
-                if (k === "DATE_OF_BIRTH") { const d = parseIso(v); vals[k] = d ? longDate(d) : ""; }
+                if (isDateKey(k)) { const d = parseIso(v); vals[k] = d ? longDate(d) : ""; }
                 else vals[k] = v;
             });
-            $("customBody").querySelectorAll(".ph").forEach((span) => {
+            $("customContent").querySelectorAll(".ph").forEach((span) => {
                 const key = span.dataset.key;
                 if (PHOTO_KEYS.has(key)) {
                     span.textContent = "";
@@ -921,7 +1002,7 @@ const MONTHS = ["January","February","March","April","May","June","July","August
                     return;
                 }
                 span.textContent = vals[key] || `[${key.replace(/_/g, " ")}]`;
-                span.style.textTransform = key === "FULL_NAME" ? "uppercase" : "none";
+                span.style.textTransform = UPPER_KEYS.has(key) ? "uppercase" : "none";
             });
             $("customSigName").textContent = sigName === "[SIGNATORY NAME]" ? "" : sigName;
             $("customSigTitle").textContent = sigTitle === "[SIGNATORY TITLE]" ? "" : sigTitle;
@@ -936,6 +1017,8 @@ const MONTHS = ["January","February","March","April","May","June","July","August
             set("PLACE_OF_BIRTH", r.birthPlace);
             set("CIVIL_STATUS", normalizeCivilStatus(r.civilStatus) || r.civilStatus);
             set("GENDER", r.sex);
+            // What the resident answered on the service's application form wins over the profile.
+            ((req && req.formAnswers) || []).forEach((a) => set(String(a.key || ""), String(a.value ?? "")));
         }
         async function loadCustomTemplates() {
             let token = "";
@@ -953,9 +1036,88 @@ const MONTHS = ["January","February","March","April","May","June","July","August
                     o.value = tpl.name;
                     o.textContent = tpl.name;
                     o.dataset.custom = "1";
+                    if (/First Time Jobseeker - (Personal Information Sheet|Oath of Undertaking)$/i.test(tpl.name)) o.hidden = true;   // reached through the steps
                     $("docType").appendChild(o);
                 });
             } catch (_e) { /* the two built-in certificates still work */ }
+        }
+
+        // ---- First Time Jobseeker: three documents, one screen ----
+        // Application form (Personal Information Sheet) -> Oath of Undertaking -> Certificate. The secretary reviews and
+        // prints each one and moves on with Next / Back, without returning to the request page.
+        let jsSteps = null;   // [{ name, label }] when the open request is a First Time Jobseeker one
+        let jsIndex = 0;
+        function jsDetect(name) {
+            const m = /^(.*?First Time Jobseeker)(?: - (Personal Information Sheet|Oath of Undertaking))?$/i.exec(String(name || "").trim());
+            if (!m) return null;
+            const base = m[1];
+            const steps = [
+                { name: base + " - Personal Information Sheet", label: "Application", print: "Print Application Form" },
+                { name: base + " - Oath of Undertaking", label: "Oath", print: "Print Oath of Undertaking" },
+                { name: base, label: "Certificate", print: "Print Certificate" }
+            ].filter((st) => customTemplates.some((t) => t.name === st.name));
+            return steps.length > 1 ? steps : null;
+        }
+        function jsInit() {
+            const current = $("docType").value;
+            const steps = jsDetect(current);
+            if (!steps) return;
+            jsSteps = steps;
+            const at = steps.findIndex((st) => st.name === current);
+            // "Generate" (the certificate itself) opens the first step: the application form.
+            const start = at === steps.length - 1 ? 0 : Math.max(at, 0);
+            $("docTypeGroup").style.display = "none";
+            jsGo(start);
+        }
+        // Walk-in (no request): picking First Time Jobseeker in Document Type starts the same steps; picking anything else leaves them.
+        function onDocTypeChange() {
+            const steps = jsDetect($("docType").value);
+            if (steps) { jsSteps = steps; jsGo(0); return; }
+            jsLeave();
+            updateFormFields();
+        }
+        function jsLeave() {
+            if (!jsSteps) return;
+            jsSteps = null;
+            $("jsStepper").style.display = "none";
+            $("jsNav").style.display = "none";
+            $("btnPrint").textContent = "\uD83D\uDDA8\uFE0F Print Document";
+        }
+        function jsGo(i) {
+            if (!jsSteps || i < 0 || i >= jsSteps.length) return;
+            // keep what the secretary already typed or corrected when moving to the next form
+            const keep = {};
+            (customFieldIds || []).forEach((k) => { const el = $("cf_" + k); if (el && el.value) keep[k] = el.value; });
+            const keepDate = $("issueDate").value;
+            jsIndex = i;
+            setSelectValue($("docType"), jsSteps[i].name);
+            updateFormFields();
+            Object.keys(keep).forEach((k) => { const el = $("cf_" + k); if (el) el.value = keep[k]; });
+            if (keepDate) $("issueDate").value = keepDate;
+            updatePreview();
+            jsRenderNav();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        function jsRenderNav() {
+            const bar = $("jsStepper");
+            bar.style.display = "flex";
+            bar.textContent = "";
+            jsSteps.forEach((st, idx) => {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.className = "js-step" + (idx === jsIndex ? " active" : "");
+                if (idx === jsIndex) b.setAttribute("aria-current", "step");
+                const n = document.createElement("span"); n.className = "n"; n.textContent = String(idx + 1);
+                b.append(n, document.createTextNode(st.label));
+                b.addEventListener("click", () => jsGo(idx));
+                bar.appendChild(b);
+            });
+            $("jsNav").style.display = "flex";
+            $("jsBack").style.display = jsIndex > 0 ? "" : "none";
+            const nxt = $("jsNext");
+            nxt.style.display = jsIndex < jsSteps.length - 1 ? "" : "none";
+            if (jsIndex < jsSteps.length - 1) nxt.textContent = "Next: " + jsSteps[jsIndex + 1].label + " \u2192";
+            $("btnPrint").textContent = "🖨️ " + jsSteps[jsIndex].print;
         }
 
         // Show/hide form fields and preview based on document type
@@ -1160,7 +1322,8 @@ const MONTHS = ["January","February","March","April","May","June","July","August
 
             // Show the right form straight away while the data loads
             const wanted = params.get("template");
-            if (wanted && setSelectValue($("docType"), wanted)) updateFormFields();
+            let wantedApplied = false;
+            if (wanted && setSelectValue($("docType"), wanted)) { updateFormFields(); wantedApplied = true; }
 
             let token = "";
             try { token = JSON.parse(sessionStorage.getItem("adminAuth") || "{}")?.session?.accessToken || ""; } catch (_e) { /* ignore */ }
@@ -1178,12 +1341,14 @@ const MONTHS = ["January","February","March","April","May","June","July","August
                 return;
             }
 
-            if (data.template) setSelectValue($("docType"), data.template);
+            if (data.template && !wantedApplied) setSelectValue($("docType"), data.template);
             updateFormFields();   // builds the custom template fields when this is an uploaded template
             const isClearance = $("docType").value === "Barangay Clearance";
             const r = data.resident;
             const req = data.request || {};
             linkedRequest = { id: req.id || requestId, referenceNo: req.referenceNo || "", status: req.status || "" };
+            lastDocContext = { r: data.resident || null, req };
+            jsInit();   // First Time Jobseeker: open the step-by-step view (application form first)
             const missing = [];
 
             if (req.purpose) {
@@ -1345,12 +1510,32 @@ const MONTHS = ["January","February","March","April","May","June","July","August
         });
         document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeCamera(); });
 
+        // The preview fills the grey panel: the page (8.5in wide = 816px) is scaled to the panel's width.
+        function fitPreview() {
+            const panel = document.querySelector(".preview-panel");
+            if (!panel) return;
+            const cs = getComputedStyle(panel);
+            const inner = panel.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+            if (inner <= 0) return;
+            let scale = inner / 816;                                  // fit the width of the panel
+            if (window.innerWidth >= 1201) {                          // beside the form: also fit the height of the screen,
+                const grid = document.querySelector(".generator-container").getBoundingClientRect().top + window.scrollY;   // header height above the panel
+                const room = window.innerHeight - Math.max(grid, 16) - 16 - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);   // so the WHOLE page shows
+                scale = Math.min(scale, room / 1056);                 // 1056px = 11in
+            }
+            scale = Math.min(1, Math.max(0.3, scale));
+            document.documentElement.style.setProperty("--pv-scale", scale.toFixed(3));
+        }
+        window.addEventListener("resize", fitPreview);
+        if (window.ResizeObserver) new ResizeObserver(fitPreview).observe(document.querySelector(".preview-panel"));
+
         // Initialize: default the issue date to today, then render.
         window.onload = async () => {
             $("issueDate").value = todayIso();
             PlaceAutocomplete.pair($("resPlaceProv"), $("resPlaceCity"), { onChange: (v) => { const h = $("resPlaceOfBirth"); h.value = v; h.dispatchEvent(new Event("input")); } });
             document.querySelector(".config-panel").addEventListener("input", refreshPrintState);
             document.querySelector(".config-panel").addEventListener("change", refreshPrintState);
+            fitPreview();
             await loadCustomTemplates();
             updateFormFields();
             prefillFromRequest();

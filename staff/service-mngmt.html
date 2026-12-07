@@ -466,7 +466,6 @@
                 <div><label for="siteMunicipality">Municipality / City</label><input type="text" id="siteMunicipality" maxlength="80" autocomplete="off" placeholder="e.g. San Marcelino"></div>
                 <div><label for="siteProvince">Province</label><input type="text" id="siteProvince" maxlength="80" autocomplete="off" placeholder="e.g. Zambales"></div>
                 <div><label for="siteContactNumber">Contact Number</label><input type="text" id="siteContactNumber" maxlength="40" autocomplete="off"></div>
-                <div><label for="siteContactEmail">Contact Email</label><input type="email" id="siteContactEmail" maxlength="120" autocomplete="off" placeholder="e.g. brgy.name@gmail.com"></div>
                 <div><label for="siteOfficeHours">Office Hours</label><input type="text" id="siteOfficeHours" maxlength="120" autocomplete="off" placeholder="e.g. Mon-Fri 9AM - 5PM"></div>
                 <div class="sm-span-2"><label for="siteAddress">Office Address</label><input type="text" id="siteAddress" maxlength="250" autocomplete="off"></div>
                 <div><label for="siteSignatoryName">Certificate Signatory</label><input type="text" id="siteSignatoryName" maxlength="120" autocomplete="off" placeholder="e.g. HON. JUAN D. CRUZ"></div>
@@ -1278,7 +1277,6 @@ document.getElementById("btnAddService")?.addEventListener("click", openAddModal
             municipality: document.getElementById("siteMunicipality"),
             province: document.getElementById("siteProvince"),
             contactNumber: document.getElementById("siteContactNumber"),
-            contactEmail: document.getElementById("siteContactEmail"),
             officeHours: document.getElementById("siteOfficeHours"),
             address: document.getElementById("siteAddress"),
             signatoryName: document.getElementById("siteSignatoryName"),
@@ -1301,7 +1299,7 @@ document.getElementById("btnAddService")?.addEventListener("click", openAddModal
             const btn = event.currentTarget;
             const body = {};
             Object.keys(siteInfoFields).forEach((k) => { body[k] = (siteInfoFields[k].value || "").trim(); });
-            if (Object.keys(body).some((k) => !body[k])) {
+            if (Object.keys(body).some((k) => k !== "secretaryName" && !body[k])) {   // the Secretary's name is the only optional one
                 setInlineMessage("siteInfoMessage", "Please fill in every field.", true);
                 return;
             }

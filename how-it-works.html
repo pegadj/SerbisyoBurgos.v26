@@ -99,6 +99,12 @@
 
         .step-info h3 { margin: 0; font-size: 1rem; color: var(--primary-green); }
         .step-info p { margin: 0; color: #4a5568; font-size: 0.85rem; line-height: 1.4; }
+    
+        /* very narrow phones: keep the top buttons on screen */
+        @media (max-width: 480px) {
+            .nav-buttons { gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+            .btn-residents, .btn-admins { padding: 8px 14px; font-size: 0.85rem; }
+        }
     </style>
 </head>
 <body>

@@ -538,6 +538,7 @@
                 <div class="search-filter-bar" style="margin-bottom: 0; background: transparent; border: none; padding: 0;">
                     <select id="categoryFilter">
                         <option value="">All Categories</option>
+                        <!-- the real list is loaded from the database; these four only show if the server cannot be reached -->
                         <option value="Holiday Schedule">📅 Holiday Schedule</option>
                         <option value="Service Interruption">⚠️ Service Interruption</option>
                         <option value="Community News">📰 Community News</option>
@@ -1002,6 +1003,34 @@
             const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
             if (token) headers.Authorization = `Bearer ${token}`;
             return fetch(`${API_BASE_URL}${path}`, { ...options, headers });
+        }
+
+        // ---- categories come from the database (reason_options, kind "announcement-category"); the HTML options are only a fallback ----
+        const CATEGORY_EMOJI = { "Holiday Schedule": "📅", "Service Interruption": "⚠️", "Community News": "📰", "Emergency Alert": "🚨" };
+        function fillCategorySelects(labels) {
+            [["advCategory", false], ["categoryFilter", true]].forEach(([id, withAll]) => {
+                const sel = document.getElementById(id);
+                if (!sel) return;
+                const previous = sel.value;
+                const list = labels.slice();
+                if (previous && !list.includes(previous)) list.push(previous);   // keep a category that is no longer on the list
+                sel.textContent = "";
+                if (withAll) { const all = document.createElement("option"); all.value = ""; all.textContent = "All Categories"; sel.appendChild(all); }
+                list.forEach((label) => {
+                    const o = document.createElement("option");
+                    o.value = label; o.textContent = `${CATEGORY_EMOJI[label] || "📢"} ${label}`;
+                    sel.appendChild(o);
+                });
+                sel.value = previous;
+            });
+        }
+        async function loadAnnouncementCategories() {
+            try {
+                const res = await adminFetch("/reason-options/announcement-category");
+                const json = await res.json().catch(() => ({}));
+                const labels = res.ok && json.ok && Array.isArray(json.options) ? json.options.map((o) => o.label).filter(Boolean) : [];
+                if (labels.length) fillCategorySelects(labels);
+            } catch (_e) { /* keep the fallback options */ }
         }
 
         async function loadAnnouncementsTable() {
@@ -1674,6 +1703,7 @@ logoutConfirmBtn?.addEventListener("click", () => {
 
         categoryFilter?.addEventListener("change", filterByCategory);
 
+        loadAnnouncementCategories();
         loadAnnouncementsTable();
         loadDraftsTable();
     </script>

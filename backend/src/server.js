@@ -1254,22 +1254,6 @@ function publishedAnnouncementFilter(extra = {}) {
   return { ...extra, isActive: true, archivedAt: null, $or: [{ publishAt: null }, { publishAt: { $lte: new Date() } }] };
 }
 
-/** Clean a list of purposes sent by staff: trimmed, unique, no "Others" (the form adds it itself), max 40 of 120 chars. */
-function sanitizePurposeList(raw) {
-  if (!Array.isArray(raw)) return null;
-  const seen = new Set();
-  const out = [];
-  for (const item of raw) {
-    const label = sanitizePlainTextField(item, 120);
-    const key = label.toLowerCase();
-    if (!label || key === "others" || seen.has(key)) continue;
-    seen.add(key);
-    out.push(label);
-    if (out.length >= 40) break;
-  }
-  return out;
-}
-
 function normalizeServiceCatalogRow(row) {
   return {
     id: String(row._id),
@@ -1280,6 +1264,8 @@ function normalizeServiceCatalogRow(row) {
     purposes: Array.isArray(row.purposes) ? row.purposes : [],
     status: row.status,
     hasTemplate: Boolean(row.templateHtml),
+    formFields: Array.isArray(row.formFields) ? row.formFields : [],
+    purposeForms: purposeVariantsOf(row).map((x) => ({ label: x.name, formFields: Array.isArray(x.formFields) ? x.formFields : [] })),
     templateFileName: row.templateFileName || "",
     templateUpdatedAt: row.templateUpdatedAt || null,
     archivedAt: row.archivedAt,
@@ -1289,6 +1275,20 @@ function normalizeServiceCatalogRow(row) {
 }
 
 /** A service the secretary uploaded a Word template for (matched by exact service name), or null. */
+/** "Service - Purpose" template name when the service prints a different certificate per purpose. */
+async function findPurposeTemplateName(serviceType, purpose) {
+  const want = String(serviceType || "").trim().toLowerCase();
+  if (!want) return null;
+  try {
+    const rows = await ServiceCatalog.find({ archivedAt: null }).lean();
+    const row = rows.find((r) => String(r.serviceName || "").trim().toLowerCase() === want);
+    const variant = row && findPurposeVariant(row, purpose);
+    return variant && variant.html ? `${row.serviceName} - ${variant.name}` : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
 async function findCustomTemplateForServiceType(serviceType) {
   const want = String(serviceType || "").trim().toLowerCase();
   if (!want) return null;
@@ -1349,14 +1349,13 @@ const SITE_INFO_DEFAULTS = Object.freeze({
   municipality: "San Marcelino",
   province: "Zambales",
   contactNumber: "09212611575",
-  contactEmail: "brgy.burgos1931@gmail.com",
   officeHours: "Mon-Fri 8AM - 5PM",
   address: "353 National Highway, Barangay Burgos, Covered Court, San Marcelino, Zambales",
   signatoryName: "HON. LILIBETH C. BALLON",
   signatoryTitle: "Acting Punong Barangay"
 });
 const SITE_INFO_LIMITS = Object.freeze({
-  barangayName: 80, municipality: 80, province: 80, contactNumber: 40, contactEmail: 120, officeHours: 120, address: 250, signatoryName: 120, signatoryTitle: 120
+  barangayName: 80, municipality: 80, province: 80, contactNumber: 40, officeHours: 120, address: 250, signatoryName: 120, signatoryTitle: 120
 });
 
 /** Keeps only known text fields, trims them and caps their length. Empty values fall back to the default. */
@@ -2151,6 +2150,7 @@ function normalizeRequestRow(row) {
     serviceType: row.serviceType,
     description: row.description ?? null,
     purpose: row.purpose ?? null,
+    formAnswers: Array.isArray(row.formAnswers) ? row.formAnswers : [],
     preferredDate: row.preferredDate,
     preferredTimeSlot: row.preferredTimeSlot,
     status: row.status,
@@ -2901,6 +2901,17 @@ app.get("/resident/profile", async (req, res) => {
   const auth = await requireResidentPortalUser(req, res);
   if (!auth) return;
   const p = auth.profile;
+  // Details the barangay recorded in Resident Profiling. Application forms (e.g. First Time Jobseeker) use them to pre-fill.
+  let profiling = { birthDate: "", sex: "" };
+  try {
+    const row = await User.findById(auth.residentUserId).select("residentProfile.birthDate residentProfile.sex").lean();
+    const rp = row?.residentProfile || {};
+    const bd = rp.birthDate ? new Date(rp.birthDate) : null;
+    profiling = {
+      birthDate: bd && !Number.isNaN(bd.getTime()) ? bd.toISOString().slice(0, 10) : "",
+      sex: RESIDENT_SEX.includes(rp.sex) ? rp.sex : ""
+    };
+  } catch (_e) { /* the form simply stays empty */ }
   return res.json({
     ok: true,
     email: publicEmail(p.email),
@@ -2909,7 +2920,9 @@ app.get("/resident/profile", async (req, res) => {
     contactNumber: p.contact_number ?? null,
     smsOptOut: Boolean(p.sms_opt_out),
     residentId: p.resident_id || null,
-    avatarUrl: p.avatar_url ?? null
+    avatarUrl: p.avatar_url ?? null,
+    birthDate: profiling.birthDate,
+    sex: profiling.sex
   });
 });
 
@@ -4330,7 +4343,7 @@ app.post("/requests", async (req, res) => {
       archivedAt: null,
       status: "Active"
     })
-      .select("_id")
+      .select("_id formFields extraTemplates")
       .lean();
   } catch (error) {
     return res.status(500).json({
@@ -4344,6 +4357,22 @@ app.post("/requests", async (req, res) => {
       ok: false,
       message: "That service is not available for new requests. It may be inactive, under review, or removed."
     });
+  }
+  // Services with an application form (e.g. First Time Jobseeker): check the answers against the form.
+  let serviceFormFields = Array.isArray(catalogRow.formFields) ? catalogRow.formFields : [];
+  if (purposeVariantsOf(catalogRow).length) {
+    // This service prints a different certificate per purpose: the purpose must be one of them, and it brings its own questions.
+    const variant = findPurposeVariant(catalogRow, safePurpose);
+    if (!variant) {
+      return res.status(400).json({ ok: false, message: "Please choose one of the listed purposes for this certificate." });
+    }
+    serviceFormFields = serviceFormFields.concat(Array.isArray(variant.formFields) ? variant.formFields : []);
+  }
+  let validFormAnswers = [];
+  if (serviceFormFields.length) {
+    const checked = validateFormAnswers(serviceFormFields, (req.body || {}).formAnswers);
+    if (checked.error) return res.status(400).json({ ok: false, message: checked.error });
+    validFormAnswers = checked.value;
   }
 
   const referenceNo = `REQ-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -4361,6 +4390,9 @@ app.post("/requests", async (req, res) => {
   }
   if (safePurpose) {
     insertPayload.purpose = safePurpose;
+  }
+  if (validFormAnswers.length) {
+    insertPayload.formAnswers = validFormAnswers;
   }
 
   let data;
@@ -4410,8 +4442,9 @@ app.get("/requests/:id/document-data", async (req, res) => {
     const row = await ServiceRequest.findById(id).lean();
     if (!row) return res.status(404).json({ ok: false, message: "Request not found." });
 
-    const customTemplateRow = await findCustomTemplateForServiceType(row.serviceType);
-    const template = customTemplateRow ? customTemplateRow.serviceName : documentTemplateForServiceType(row.serviceType);
+    const purposeTemplate = await findPurposeTemplateName(row.serviceType, row.purpose);
+    const customTemplateRow = purposeTemplate ? null : await findCustomTemplateForServiceType(row.serviceType);
+    const template = purposeTemplate || (customTemplateRow ? customTemplateRow.serviceName : documentTemplateForServiceType(row.serviceType));
     if (!template) {
       return res.status(422).json({
         ok: false,
@@ -4451,6 +4484,7 @@ app.get("/requests/:id/document-data", async (req, res) => {
         referenceNo: row.referenceNo,
         serviceType: row.serviceType,
         purpose: row.purpose || "",
+        formAnswers: Array.isArray(row.formAnswers) ? row.formAnswers : [],
         status: row.status,
         preferredDate: row.preferredDate,
         createdAt: row.createdAt || null
@@ -8296,14 +8330,31 @@ app.get("/admin/service-templates", async (req, res) => {
     return res.status(500).json({ ok: false, message: "Unable to load service templates." });
   }
   const namesOnly = String(req.query?.namesOnly || "") === "1";
-  const templates = rows
-    .filter((r) => r.templateHtml)
-    .map((r) => ({
-      id: String(r._id),
-      name: r.serviceName,
-      fileName: r.templateFileName || "",
-      ...(namesOnly ? {} : { html: r.templateHtml })
-    }));
+  const templates = [];
+  for (const r of rows) {
+    if (r.templateHtml) {
+      templates.push({
+        id: String(r._id),
+        name: r.serviceName,
+        fileName: r.templateFileName || "",
+        ...(namesOnly ? {} : { html: r.templateHtml })
+      });
+    }
+    // Other printable forms of the same service (e.g. Personal Information Sheet, Oath of Undertaking).
+    for (const x of Array.isArray(r.extraTemplates) ? r.extraTemplates : []) {
+      if (!x || !x.html || !x.name) continue;
+      templates.push({
+        id: `${r._id}:${x.key || x.name}`,
+        name: `${r.serviceName} - ${x.name}`,
+        title: x.title || x.name,
+        hideSignatory: x.hideSignatory === true,
+        footerHtml: typeof x.footerHtml === "string" ? x.footerHtml : "",
+        sealBox: x.sealBox === true,
+        fileName: "",
+        ...(namesOnly ? {} : { html: x.html })
+      });
+    }
+  }
   return res.json({ ok: true, templates });
 });
 
