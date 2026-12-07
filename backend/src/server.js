@@ -3002,6 +3002,17 @@ app.get("/resident/profile", async (req, res) => {
   const auth = await requireResidentPortalUser(req, res);
   if (!auth) return;
   const p = auth.profile;
+  // Details the barangay recorded in Resident Profiling. Application forms (e.g. First Time Jobseeker) use them to pre-fill.
+  let profiling = { birthDate: "", sex: "" };
+  try {
+    const row = await User.findById(auth.residentUserId).select("residentProfile.birthDate residentProfile.sex").lean();
+    const rp = row?.residentProfile || {};
+    const bd = rp.birthDate ? new Date(rp.birthDate) : null;
+    profiling = {
+      birthDate: bd && !Number.isNaN(bd.getTime()) ? bd.toISOString().slice(0, 10) : "",
+      sex: RESIDENT_SEX.includes(rp.sex) ? rp.sex : ""
+    };
+  } catch (_e) { /* the form simply stays empty */ }
   return res.json({
     ok: true,
     email: publicEmail(p.email),
@@ -3010,7 +3021,9 @@ app.get("/resident/profile", async (req, res) => {
     contactNumber: p.contact_number ?? null,
     smsOptOut: Boolean(p.sms_opt_out),
     residentId: p.resident_id || null,
-    avatarUrl: p.avatar_url ?? null
+    avatarUrl: p.avatar_url ?? null,
+    birthDate: profiling.birthDate,
+    sex: profiling.sex
   });
 });
 

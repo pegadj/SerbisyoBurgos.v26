@@ -295,6 +295,11 @@
       "main img,main video,main canvas{max-width:100%}" +
       ".sb-table-scroll{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}" +
     "}" +
+    // Chatbot window: fixed 480px tall used to run off the top of short screens. Keep it inside the visible screen.
+    ".chat-window{height:480px;height:min(480px,calc(100vh - 7.5rem));height:min(480px,calc(100dvh - 7.5rem));" +
+      "max-width:calc(100vw - 2rem)}" +
+    ".chat-body{min-height:0}" +
+    "@media (max-width:480px){.chat-window{right:1rem !important;width:calc(100vw - 2rem) !important;bottom:5.5rem !important}}" +
     "@media (max-height:700px){" +
       "aside .sidebar-header{padding-top:.6rem !important;padding-bottom:.4rem !important;gap:.3rem !important}" +
       "aside .sidebar-header img{width:44px !important;height:44px !important}" +

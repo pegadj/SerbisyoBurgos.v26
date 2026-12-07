@@ -1403,6 +1403,41 @@ async function populateResidentNameField() {
             // Age follows the birth date when both are asked.
             const dob = document.getElementById("ff_DATE_OF_BIRTH"), age = document.getElementById("ff_AGE");
             if (dob && age) dob.addEventListener("change", () => { const a = formAgeFromBirthDate(dob.value); if (a) age.value = a; });
+            applyProfileDefaults();
+        }
+        // ---- pre-fill Name, Birthdate, Age and Sex/Gender from the resident's own record in Resident Profiling ----
+        let formProfilePromise = null;
+        function loadFormProfile() {
+            if (!formProfilePromise) {
+                formProfilePromise = residentApiFetch(`${API_BASE_URL}/resident/profile`)
+                    .then((r) => (r.ok ? r.json() : null))
+                    .catch(() => null);
+            }
+            return formProfilePromise;
+        }
+        async function applyProfileDefaults() {
+            const box = document.getElementById("reqFormFields");
+            if (!box || !box.querySelector("[data-key]")) return;
+            const prof = await loadFormProfile();
+            if (!prof) return;
+            const age = formAgeFromBirthDate(prof.birthDate);
+            const known = { FULL_NAME: prof.fullName, DATE_OF_BIRTH: prof.birthDate, AGE: age, GENDER: prof.sex };
+            Object.keys(known).forEach((key) => {
+                const value = String(known[key] || "").trim();
+                const el = document.getElementById("ff_" + key);
+                if (!value || !el) return;
+                el.value = value;
+                if (el.tagName === "SELECT") { if (el.value !== value) return; el.disabled = true; } else { el.readOnly = true; }
+                el.style.background = "#f1f5f9";
+                el.title = "Filled in from your resident profile";
+                if (!el.parentElement.querySelector(".ff-from-profile")) {
+                    const note = document.createElement("p");
+                    note.className = "ff-from-profile";
+                    note.style.cssText = "font-size:.75rem; color:var(--text-muted); margin-top:4px;";
+                    note.textContent = "Filled in from your resident profile. If this is wrong, please ask the barangay staff to correct your record.";
+                    el.parentElement.appendChild(note);
+                }
+            });
         }
         /** Returns { values } for the payload, or { error, focusId } when a required question is empty. */
         function collectServiceForm() {

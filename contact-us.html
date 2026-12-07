@@ -82,6 +82,12 @@
             .contact-grid { grid-template-columns: 1fr; }
             .info-item.span-2 { grid-column: auto; }
         }
+    
+        /* very narrow phones: keep the top buttons on screen */
+        @media (max-width: 480px) {
+            .nav-buttons { gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+            .btn-residents, .btn-admins { padding: 8px 14px; font-size: 0.85rem; }
+        }
     </style>
 </head>
 <body>

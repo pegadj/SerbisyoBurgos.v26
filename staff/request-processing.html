@@ -969,14 +969,15 @@
                 if (allowed && template && currentStatus !== "Rejected" && request.id) {
                     genLink.href = `document-generator.html?requestId=${encodeURIComponent(request.id)}&referenceNo=${encodeURIComponent(request.referenceNo || "")}&template=${encodeURIComponent(template)}`;
                     const label = document.getElementById("generateDocLabel");
-                    if (label) label.textContent = `Generate ${template}`;
+                    const isJobseeker = /first time jobseeker$/i.test(template);   // one step-by-step screen: form -> oath -> certificate
+                    if (label) label.textContent = isJobseeker ? "Generate First Time Jobseeker documents" : `Generate ${template}`;
                     genWrap.style.display = "block";
                     // Other printable forms of the same service (e.g. Personal Information Sheet, Oath of Undertaking).
                     const extraBox = document.getElementById("generateExtraLinks");
                     if (extraBox) {
                         extraBox.textContent = "";
                         const prefix = `${template} - `.toLowerCase();
-                        customTemplateNames.filter((n) => String(n).toLowerCase().startsWith(prefix)).forEach((n) => {
+                        customTemplateNames.filter((n) => !isJobseeker && String(n).toLowerCase().startsWith(prefix)).forEach((n) => {
                             const a = document.createElement("a");
                             a.className = "btn-generate-doc";
                             a.style.cssText = "font-size:.8rem;padding:.5rem .8rem;";

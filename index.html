@@ -400,6 +400,17 @@
             .nav-buttons { flex-wrap: wrap; justify-content: center; gap: 10px; }
             .glass-card { width: 100%; max-width: 360px; }
         }
+    
+        /* very narrow phones: keep the top buttons on screen */
+        @media (max-width: 480px) {
+            .nav-buttons { gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+            .btn-residents, .btn-admins { padding: 8px 14px; font-size: 0.85rem; }
+        }
+
+        @media (max-width: 480px) {
+            .hero-text h1 { font-size: clamp(2.2rem, 11vw, 3rem); letter-spacing: -1px; overflow-wrap: anywhere; }
+            main { min-width: 0; max-width: 100%; }
+        }
     </style>
 </head>
 <body>

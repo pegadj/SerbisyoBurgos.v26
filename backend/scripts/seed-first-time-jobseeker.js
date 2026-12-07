@@ -74,8 +74,9 @@ const PIS_HTML = [
 
 // ---- Oath of Undertaking (signed in the presence of the barangay officials) ----
 const OATH_HTML = [
+  '<div class="compact">',
   '<p>I, <strong>{{FULL_NAME}}</strong>, {{AGE}} years of age, resident of Barangay {{BARANGAY_NAME}}, {{YEARS_OF_RESIDENCY}} years &amp; {{MONTHS_OF_RESIDENCY}} months (years/months), availing the benefits of <strong>Republic Act 11261</strong>, otherwise known as the <strong>First Time Jobseekers Act of 2019</strong>, do hereby declare, agree and undertake to abide and be bound by the following:</p>',
-  '<ul>',
+  '<ol>',
   '<li>That this the first time that I will actively look for a job, and therefore requesting that a Barangay Certification be issued in my favor to avail the benefits of the law;</li>',
   '<li>That I am aware that the benefit and privileges/s under the said law shall be valid only for one (1) year from the date that the Barangay Certification is issued;</li>',
   '<li>That I can avail the benefits of the law only once;</li>',
@@ -85,17 +86,16 @@ const OATH_HTML = [
   '<li>That if issued the requested Certification, I will not use the same in any fraud, neither falsify nor help and/or assist in the fabrication of the said certification.</li>',
   '<li>That this undertaking is made solely for the purpose of obtaining a Barangay Certification consistent with the objective of R.A No. 11261 and not for any other purpose.</li>',
   '<li>That I consent to the use of my personal information pursuant to the Data Privacy Act and other applicable laws, rules, and regulations.</li>',
-  '</ul>',
-  '<p>Signed this {{DAY}}{{ORDINAL}} day of {{MONTH}}, {{YEAR}}, in the Municipality of {{MUNICIPALITY}}, {{PROVINCE}}.</p>',
-  '<p>&nbsp;</p>',
-  '<p>__________________________<br>First Time Jobseeker</p>',
-  '<p>Witnessed by:</p>',
-  '<p>&nbsp;</p>',
-  '<p><strong>{{SIGNATORY_NAME}}</strong><br>{{SIGNATORY_TITLE}}<br>Date: ____________________</p>',
-  '<p>Witnessed by:</p>',
-  '<p>&nbsp;</p>',
-  '<p><strong>{{SECRETARY_NAME}}</strong><br>Barangay Secretary<br>Date: ____________________</p>',
-  '<p><em>Not valid without official seal</em></p>',
+  '</ol>',
+  '<p class="noindent">Signed this {{DAY}}{{ORDINAL}} day of {{MONTH}}, {{YEAR}}, in the Municipality of {{MUNICIPALITY}}, {{PROVINCE}}.</p>',
+  // signature of the applicant (right), then the two witnesses side by side
+  '<table class="sign-table"><tbody>',
+  '<tr><td></td><td class="sig-cell"><div class="sig-space"></div><div class="sig-line">First Time Jobseeker</div></td></tr>',
+  '<tr><td class="left">Witnessed by:</td><td></td></tr>',
+  '<tr><td class="left"><div class="sig-space"></div><strong>{{SECRETARY_NAME}}</strong><br>Barangay Secretary</td>',
+  '<td><div class="sig-space"></div><strong>{{SIGNATORY_NAME}}</strong><br>{{SIGNATORY_TITLE}}<br>Date: ____________________</td></tr>',
+  '</tbody></table>',
+  '</div>',
 ].join('');
 
 // Name of the purpose as the resident sees it in the Purpose list of "Barangay Certification".
@@ -119,7 +119,7 @@ const JOBSEEKER_PURPOSE = {
 // "Print: Personal Information Sheet" / "Print: Oath of Undertaking" next to the Generate button.
 const JOBSEEKER_EXTRAS = [
   { key: 'first-time-jobseeker-pis', name: `${PURPOSE_NAME} - Personal Information Sheet`, title: 'Personal Information Sheet', hideSignatory: true, html: PIS_HTML },
-  { key: 'first-time-jobseeker-oath', name: `${PURPOSE_NAME} - Oath of Undertaking`, title: 'Oath of Undertaking', hideSignatory: true, html: OATH_HTML },
+  { key: 'first-time-jobseeker-oath', name: `${PURPOSE_NAME} - Oath of Undertaking`, title: 'Oath of Undertaking', hideSignatory: true, sealBox: true, html: OATH_HTML },
 ];
 
 module.exports = { PURPOSE_NAME, PARENT_SERVICE_NAME, OLD_SERVICE_NAME, FORM_FIELDS, CERTIFICATE_HTML, JOBSEEKER_PURPOSE, JOBSEEKER_EXTRAS };
