@@ -1254,6 +1254,105 @@ function publishedAnnouncementFilter(extra = {}) {
   return { ...extra, isActive: true, archivedAt: null, $or: [{ publishAt: null }, { publishAt: { $lte: new Date() } }] };
 }
 
+/** Clean a list of purposes sent by staff: trimmed, unique, no "Others" (the form adds it itself), max 40 of 120 chars. */
+function sanitizePurposeList(raw) {
+  if (!Array.isArray(raw)) return null;
+  const seen = new Set();
+  const out = [];
+  for (const item of raw) {
+    const label = sanitizePlainTextField(item, 120);
+    const key = label.toLowerCase();
+    if (!label || key === "others" || seen.has(key)) continue;
+    seen.add(key);
+    out.push(label);
+    if (out.length >= 40) break;
+  }
+  return out;
+}
+
+/** The kinds of question a service's application form can ask. */
+const FORM_FIELD_TYPES = ["text", "number", "date", "choice", "yesno"];
+
+/** Cleans a service's application-form definition: [{ key, label, type, required, options?, hint?, min?, max? }]. */
+function cleanFormFields(input) {
+  if (!Array.isArray(input)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const raw of input.slice(0, 40)) {
+    const label = sanitizePlainTextField(raw && raw.label, 120);
+    const key = String((raw && raw.key) || label).trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
+    const type = raw && FORM_FIELD_TYPES.includes(raw.type) ? raw.type : "text";
+    if (!label || !key || seen.has(key)) continue;
+    const field = { key, label, type, required: Boolean(raw && raw.required === true) };
+    const hint = sanitizePlainTextField(raw && raw.hint, 200);
+    if (hint) field.hint = hint;
+    if (type === "choice") {
+      const options = [...new Set((Array.isArray(raw.options) ? raw.options : []).map((o) => sanitizePlainTextField(o, 60)).filter(Boolean))].slice(0, 20);
+      if (!options.length) continue;
+      field.options = options;
+    }
+    if (type === "number") {
+      if (Number.isFinite(Number(raw.min))) field.min = Number(raw.min);
+      if (Number.isFinite(Number(raw.max))) field.max = Number(raw.max);
+    }
+    seen.add(key);
+    out.push(field);
+  }
+  return out;
+}
+
+/**
+ * Checks what a resident answered against the service's form. Returns { value: [{ key, label, type, value }] } or { error }.
+ * The question text is saved with each answer, so the request still reads correctly if the form is edited later.
+ */
+function validateFormAnswers(fields, rawAnswers) {
+  const answers = rawAnswers && typeof rawAnswers === "object" && !Array.isArray(rawAnswers) ? rawAnswers : {};
+  const out = [];
+  for (const f of fields) {
+    const given = answers[f.key];
+    let v = given === undefined || given === null ? "" : String(given).trim();
+    if (!v) {
+      if (f.required) return { error: `Please fill in "${f.label}".` };
+      continue;
+    }
+    if (f.type === "number") {
+      const n = Number(v);
+      const min = Number.isFinite(f.min) ? f.min : 0;
+      const max = Number.isFinite(f.max) ? f.max : 1000000;
+      if (!/^\d{1,7}$/.test(v) || n < min || n > max) return { error: `"${f.label}" must be a whole number from ${min} to ${max}.` };
+      v = String(n);
+    } else if (f.type === "date") {
+      const d = parseLocalDateString(v);
+      if (!d) return { error: `Please enter a valid date for "${f.label}".` };
+      v = d;
+    } else if (f.type === "choice") {
+      if (!(f.options || []).includes(v)) return { error: `Please choose one of the listed answers for "${f.label}".` };
+    } else if (f.type === "yesno") {
+      if (!/^(yes|no)$/i.test(v)) return { error: `Please answer Yes or No for "${f.label}".` };
+      v = /^yes$/i.test(v) ? "Yes" : "No";
+    } else {
+      v = sanitizePlainTextField(v, 300);
+      if (!v && f.required) return { error: `Please fill in "${f.label}".` };
+    }
+    out.push({ key: f.key, label: f.label, type: f.type, value: v });
+  }
+  return { value: out };
+}
+
+/**
+ * Some services print a different certificate depending on the resident's purpose (e.g. "Barangay Certification":
+ * Residency, Good Moral, Lost ID...). Each purpose is an entry of extra_templates flagged purposeVariant, with its own
+ * questions (formFields) and its own wording (html).
+ */
+function purposeVariantsOf(row) {
+  return (Array.isArray(row && row.extraTemplates) ? row.extraTemplates : []).filter((x) => x && x.purposeVariant && x.name);
+}
+function findPurposeVariant(row, purpose) {
+  const want = String(purpose || "").trim().toLowerCase();
+  if (!want) return null;
+  return purposeVariantsOf(row).find((x) => String(x.name).trim().toLowerCase() === want) || null;
+}
+
 function normalizeServiceCatalogRow(row) {
   return {
     id: String(row._id),
@@ -1349,13 +1448,15 @@ const SITE_INFO_DEFAULTS = Object.freeze({
   municipality: "San Marcelino",
   province: "Zambales",
   contactNumber: "09212611575",
+  contactEmail: "brgy.burgos1931@gmail.com",
+  secretaryName: "LOVELY JOY D. YAP",
   officeHours: "Mon-Fri 8AM - 5PM",
   address: "353 National Highway, Barangay Burgos, Covered Court, San Marcelino, Zambales",
   signatoryName: "HON. LILIBETH C. BALLON",
   signatoryTitle: "Acting Punong Barangay"
 });
 const SITE_INFO_LIMITS = Object.freeze({
-  barangayName: 80, municipality: 80, province: 80, contactNumber: 40, officeHours: 120, address: 250, signatoryName: 120, signatoryTitle: 120
+  barangayName: 80, municipality: 80, province: 80, contactNumber: 40, contactEmail: 120, secretaryName: 120, officeHours: 120, address: 250, signatoryName: 120, signatoryTitle: 120
 });
 
 /** Keeps only known text fields, trims them and caps their length. Empty values fall back to the default. */

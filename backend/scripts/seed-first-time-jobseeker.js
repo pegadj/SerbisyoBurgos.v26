@@ -37,22 +37,22 @@ const FORM_FIELDS = [
 
 // ---- the Certification (main document of the service) ----
 const CERTIFICATE_HTML = [
-  '<p>This is to certify that <strong>{{FULL_NAME}}</strong>, a resident of {{ADDRESS}} for {{YEARS_OF_RESIDENCY}} years and {{MONTHS_OF_RESIDENCY}} months, is a qualified availee of RA 11261 or the First Time Jobseekers Act of 2019.</p>',
+  '<p class="center"><strong><em>(First Time Jobseeker Assistance Act \u2013 RA 11261)</em></strong></p>',
+  '<p>This is to certify that <strong>{{FULL_NAME}}</strong> a resident of {{ADDRESS}} Barangay {{BARANGAY_NAME}}, {{MUNICIPALITY}}, {{PROVINCE}} for <u>{{YEARS_OF_RESIDENCY}} years and {{MONTHS_OF_RESIDENCY}} months</u>, is a qualified availee of RA 11261 or the First Time Jobseekers Act of 2019.</p>',
   '<p>I further certify that the holder/bearer was informed of his/her rights, including the duties and responsibilities accorded by RA 11261 through the Oath Undertaking she/he has signed and executed in the presence of our Barangay Official.</p>',
-  '<p>Signed this {{DAY}}{{ORDINAL}} day of {{MONTH}}, {{YEAR}}, in the Municipality of {{MUNICIPALITY}}, {{PROVINCE}}.</p>',
-  '<p>This certification is valid only until {{VALID_UNTIL}}, one (1) year from the issuance.</p>',
-  '<p>Date: {{DATE_ISSUED}}</p>',
-  '<p>Witnessed by:</p>',
-  '<p><strong>{{SECRETARY_NAME}}</strong><br>Barangay Secretary</p>',
-  '<p><em>(First Time Jobseeker Assistance Act - RA 11261)</em></p>',
-  '<p><em>Not valid without official seal</em></p>',
+  '<p>Signed this <u>{{DAY}}{{ORDINAL}}</u> day of <u>{{MONTH}}</u>, <u>{{YEAR}}</u>, in the Municipality of {{MUNICIPALITY}}, {{PROVINCE}}.</p>',
+  '<p>This certification is valid only {{VALID_UNTIL}}, one (1) year from the issuance.</p>',
+  '<table class="sign-table"><tbody>',
+  '<tr><td></td><td>Date: {{DATE_ISSUED}}<br>Witnessed by:</td></tr>',
+  '<tr><td></td><td><div class="sig-space"></div><strong>{{SECRETARY_NAME}}</strong><br>Barangay Secretary</td></tr>',
+  '<tr><td></td><td><div class="sig-space"></div><strong>{{SIGNATORY_NAME}}</strong><br>{{SIGNATORY_TITLE}}</td></tr>',
+  '</tbody></table>',
 ].join('');
 
 // ---- Personal Information Sheet (the applicant signs it in person) ----
 const PIS_HTML = [
-  '<p><strong>FIRST TIME JOBSEEKERS</strong></p>',
-  '<p><strong>APPLICATION FOR BARANGAY CERTIFICATION</strong></p>',
-  '<p>(RA 11261, JMC No. 001, series of 2019 &amp; DILG MC No. 2020-)</p>',
+  '<p class="center"><strong>PERSONAL INFORMATION SHEET<br>APPLICATION FOR BARANGAY CERTIFICATION</strong></p>',
+  '<p class="center">(RA 11261, JMC No. 001, series of 2019 &amp; DILG MC No. 2020-)</p>',
   '<table><tbody>',
   '<tr><td>Name</td><td>{{FULL_NAME}}</td></tr>',
   '<tr><td>Birthdate</td><td>{{DATE_OF_BIRTH}}</td></tr>',
@@ -66,16 +66,15 @@ const PIS_HTML = [
   '<tr><td>Course (NA if not applicable)</td><td>{{COURSE}}</td></tr>',
   '</tbody></table>',
   '<p>Question: Are you a beneficiary of a Job Start Program under RA No. 10869, otherwise known as \u201cAn Act Institutionalizing the Nationwide Implementation of the Job Start Philippines Program and Providing Funds Therefor\u201d?</p>',
-  '<p>Answer: <strong>{{JOB_START_BENEFICIARY}}</strong></p>',
+  '<p class="noindent">(Please check appropriate box)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{{YES_BOX}} YES&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{{NO_BOX}} NO</p>',
   '<p>&nbsp;</p>',
-  '<p>__________________________<br>(Signature of Applicant)</p>',
-  '<p><em>Not valid without official seal</em></p>',
+  '<table class="sign-table"><tbody><tr><td></td><td class="sig-cell"><div class="sig-space"></div><div class="sig-line"><em>(Signature of Applicant)</em></div></td></tr></tbody></table>',
 ].join('');
 
 // ---- Oath of Undertaking (signed in the presence of the barangay officials) ----
 const OATH_HTML = [
   '<div class="compact">',
-  '<p>I, <strong>{{FULL_NAME}}</strong>, {{AGE}} years of age, resident of Barangay {{BARANGAY_NAME}}, {{YEARS_OF_RESIDENCY}} years &amp; {{MONTHS_OF_RESIDENCY}} months (years/months), availing the benefits of <strong>Republic Act 11261</strong>, otherwise known as the <strong>First Time Jobseekers Act of 2019</strong>, do hereby declare, agree and undertake to abide and be bound by the following:</p>',
+  '<p>I, <u>{{FULL_NAME}}</u>, <u>{{AGE}}</u> years of age, resident of Barangay {{BARANGAY_NAME}}, <u>{{YEARS_OF_RESIDENCY}} years &amp; {{MONTHS_OF_RESIDENCY}} months</u> (years/months), availing the benefits of <strong>Republic Act 11261</strong>, otherwise known as the <strong>First Time Jobseekers Act of 2019</strong>, do hereby declare, agree and undertake to abide and be bound by the following:</p>',
   '<ol>',
   '<li>That this the first time that I will actively look for a job, and therefore requesting that a Barangay Certification be issued in my favor to avail the benefits of the law;</li>',
   '<li>That I am aware that the benefit and privileges/s under the said law shall be valid only for one (1) year from the date that the Barangay Certification is issued;</li>',
@@ -87,13 +86,12 @@ const OATH_HTML = [
   '<li>That this undertaking is made solely for the purpose of obtaining a Barangay Certification consistent with the objective of R.A No. 11261 and not for any other purpose.</li>',
   '<li>That I consent to the use of my personal information pursuant to the Data Privacy Act and other applicable laws, rules, and regulations.</li>',
   '</ol>',
-  '<p class="noindent">Signed this {{DAY}}{{ORDINAL}} day of {{MONTH}}, {{YEAR}}, in the Municipality of {{MUNICIPALITY}}, {{PROVINCE}}.</p>',
+  '<p class="noindent">Signed this <u>{{DAY}}{{ORDINAL}}</u> day of <u>{{MONTH}}</u>, <u>{{YEAR}}</u>, in the Municipality of <u>{{MUNICIPALITY}}, {{PROVINCE}}</u>.</p>',
   // signature of the applicant (right), then the two witnesses side by side
   '<table class="sign-table"><tbody>',
   '<tr><td></td><td class="sig-cell"><div class="sig-space"></div><div class="sig-line">First Time Jobseeker</div></td></tr>',
-  '<tr><td class="left">Witnessed by:</td><td></td></tr>',
-  '<tr><td class="left"><div class="sig-space"></div><strong>{{SECRETARY_NAME}}</strong><br>Barangay Secretary</td>',
-  '<td><div class="sig-space"></div><strong>{{SIGNATORY_NAME}}</strong><br>{{SIGNATORY_TITLE}}<br>Date: ____________________</td></tr>',
+  '<tr><td></td><td>Witnessed by:</td></tr>',
+  '<tr><td></td><td><div class="sig-space"></div><strong>{{SIGNATORY_NAME}}</strong><br>{{SIGNATORY_TITLE}}</td></tr>',
   '</tbody></table>',
   '</div>',
 ].join('');
@@ -107,10 +105,10 @@ const OLD_SERVICE_NAME = 'First Time Jobseeker Certification';   // the earlier,
 const JOBSEEKER_PURPOSE = {
   key: 'first-time-jobseeker',
   name: PURPOSE_NAME,
-  title: 'First Time Jobseeker Certification',
+  title: 'Certification',
   purposeVariant: true,
-  hideSignatory: false,
-  sealBox: false,
+  hideSignatory: true,
+  sealBox: true,
   formFields: FORM_FIELDS,
   html: CERTIFICATE_HTML,
 };
@@ -118,7 +116,7 @@ const JOBSEEKER_PURPOSE = {
 // The other printable forms of this purpose. Named "First Time Jobseeker - ..." so staff see them as
 // "Print: Personal Information Sheet" / "Print: Oath of Undertaking" next to the Generate button.
 const JOBSEEKER_EXTRAS = [
-  { key: 'first-time-jobseeker-pis', name: `${PURPOSE_NAME} - Personal Information Sheet`, title: 'Personal Information Sheet', hideSignatory: true, html: PIS_HTML },
+  { key: 'first-time-jobseeker-pis', name: `${PURPOSE_NAME} - Personal Information Sheet`, title: 'First Time Jobseekers', hideSignatory: true, sealBox: true, html: PIS_HTML },
   { key: 'first-time-jobseeker-oath', name: `${PURPOSE_NAME} - Oath of Undertaking`, title: 'Oath of Undertaking', hideSignatory: true, sealBox: true, html: OATH_HTML },
 ];
 

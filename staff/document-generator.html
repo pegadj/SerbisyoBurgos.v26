@@ -302,18 +302,19 @@
         .cc-body td, .cc-body th { border: 1px solid #000; padding: 2px 6px; vertical-align: top; }
         .cc-body .ph { font-weight: 700; }
         /* Layout helpers a template may use (class="..."): a tighter page and borderless signature blocks */
-        .cc-body .compact { font-size: 10.5pt; line-height: 1.3; }
+        .cc-body .compact { font-size: 11pt; line-height: 1.3; }
         .cc-body .compact p { margin-bottom: 0.08in; }
         .cc-body .compact li { margin-bottom: 0.02in; text-align: justify; }
         .cc-body .compact ol, .cc-body .compact ul { margin-bottom: 0.08in; }
         .cc-body p.noindent { text-indent: 0; }
+        .cc-body p.center { text-align: center; text-indent: 0; }
         .cc-body table.sign-table { margin-top: 0.1in; }
         .cc-body table.sign-table td { border: 0; padding: 0 0.1in; width: 50%; text-align: center; vertical-align: bottom; }
         .cc-body table.sign-table td.left { text-align: left; }
         .cc-body .sig-space { height: 0.3in; }
         .cc-body .sig-line { border-top: 1px solid #000; margin: 0 0.3in; padding-top: 2px; }
         .cc-sign { margin: 0.45in 0 0 3.55in; width: 3.2in; text-align: center; }
-        .cc-foot { left: 0.55in; top: 9.78in; z-index: 2; font-family: Calibri, Carlito, Arial, sans-serif; font-size: 10pt; line-height: 1.3; }
+        .cc-foot { left: 0.55in; top: 9.7in; z-index: 2; font-family: Calibri, Carlito, Arial, sans-serif; font-size: 10pt; line-height: 1.15; }
         .cc-foot .ph { font-weight: 400; }
 
         /* Print: exactly one Letter page, nothing else */
@@ -824,12 +825,12 @@ const MONTHS = ["January","February","March","April","May","June","July","August
         let customBuiltFor = "";         // which template the current boxes/body were built for
         let customKeys = [];
         const PHOTO_KEYS = new Set(["PHOTO", "PHOTO_2X2", "PICTURE", "ID_PHOTO", "IMAGE"]);   // {{PHOTO}} in an uploaded Word template prints the 2x2 photo
-        const AUTO_KEYS = ["DATE_ISSUED", "DAY", "ORDINAL", "MONTH", "YEAR", "VALID_UNTIL", "PLACE_SHORT", "HE_SHE", "HE_SHE_CAP", "HIS_HER", "HIS_HER_CAP", "WRONG_SEX", "SEX_UPPER", "SEX_LOWER", "WRONG_SEX_UPPER", "SIGNATORY_NAME", "SIGNATORY_TITLE", "SECRETARY_NAME", "BARANGAY_NAME", "MUNICIPALITY", "PROVINCE", ...PHOTO_KEYS];
+        const AUTO_KEYS = ["DATE_ISSUED", "DAY", "ORDINAL", "MONTH", "YEAR", "VALID_UNTIL", "PLACE_SHORT", "HE_SHE", "HE_SHE_CAP", "HIS_HER", "HIS_HER_CAP", "WRONG_SEX", "SEX_UPPER", "SEX_LOWER", "WRONG_SEX_UPPER", "SIGNATORY_NAME", "SIGNATORY_TITLE", "YES_BOX", "NO_BOX", "BARANGAY_NAME", "MUNICIPALITY", "PROVINCE", ...PHOTO_KEYS];
         let lastDocContext = null;       // { r, req } of the request this page was opened from, so other forms of the same service fill the same way
         const INPUT_LABELS = { FULL_NAME: "Full Name", ADDRESS: "Address", PURPOSE: "Purpose", DATE_OF_BIRTH: "Date of Birth",
-                               PLACE_OF_BIRTH: "Place of Birth", CIVIL_STATUS: "Civil Status", GENDER: "Gender", OR_NUMBER: "OR Number", CTC_NUMBER: "CTC Number" };
+                               PLACE_OF_BIRTH: "Place of Birth", CIVIL_STATUS: "Civil Status", SECRETARY_NAME: "Barangay Secretary", JOB_START_BENEFICIARY: "Job Start beneficiary (Yes / No)", GENDER: "Gender", OR_NUMBER: "OR Number", CTC_NUMBER: "CTC Number" };
         const ALLOWED_TAGS = new Set(["P","BR","STRONG","B","EM","I","U","H1","H2","H3","H4","H5","H6","UL","OL","LI","TABLE","THEAD","TBODY","TR","TD","TH","SPAN","DIV","SUP","SUB"]);
-        const ALLOWED_CLASSES = new Set(["compact", "noindent", "sign-table", "sig-cell", "sig-space", "sig-line", "left"]);
+        const ALLOWED_CLASSES = new Set(["compact", "noindent", "sign-table", "sig-cell", "sig-space", "sig-line", "left", "center"]);
         const DROP_TAGS = new Set(["SCRIPT","STYLE","IFRAME","OBJECT","EMBED","NOSCRIPT","TEMPLATE"]);
 
         function isCustomType() {
@@ -912,12 +913,15 @@ const MONTHS = ["January","February","March","April","May","June","July","August
                 while (f.root.firstChild) foot.appendChild(f.root.firstChild);
             }
             $("customSeal").style.display = tpl.sealBox ? "" : "none";
+            $("customSeal").style.top = /jobseeker/i.test(tpl.name) ? "9.9in" : "9.2in";   // the jobseeker forms have no footer block, so the box sits lower
             const keys = built.keys.concat(footKeys.filter((k) => !built.keys.includes(k)));
+            if (keys.includes("YES_BOX") && !keys.includes("JOB_START_BENEFICIARY")) keys.push("JOB_START_BENEFICIARY");   // the ticked box follows this answer
             customKeys = keys;
             const body = $("customBody");
             body.textContent = "";
             while (root.firstChild) body.appendChild(root.firstChild);
             $("customTitle").textContent = (tpl.title || tpl.name).toUpperCase();
+            $("customTitle").style.textDecoration = /oath of undertaking|^certification$/i.test(tpl.title || tpl.name) ? "underline" : "";   // as in the Word template
             const signBlock = document.querySelector("#customContent .cc-sign");
             if (signBlock) signBlock.style.display = tpl.hideSignatory ? "none" : "";   // forms that carry their own signature lines
 
@@ -946,6 +950,7 @@ const MONTHS = ["January","February","March","April","May","June","July","August
             $("customFieldsHint").textContent = inputKeys.length
                 ? "These fields come from the placeholders in the uploaded template."
                 : "This template has no fill-in fields. Only the date and signatory are set below.";
+            prefillSecretary();
             if (lastDocContext) fillCustomFields(lastDocContext.r, lastDocContext.req);   // switched to another form of the same request
         }
         function validUntil(issue) {   // one year from the date of issue
@@ -955,6 +960,17 @@ const MONTHS = ["January","February","March","April","May","June","July","August
             return longDate({ day: Math.min(issue.day, daysInMonth), month: issue.month, year: y });
         }
 
+        // Barangay Secretary: typed here by staff (not a portal setting). The last name used is remembered in this browser.
+        function prefillSecretary() {
+            const el = $("cf_SECRETARY_NAME");
+            if (!el) return;
+            if (!el.dataset.bound) {
+                el.dataset.bound = "1";
+                el.addEventListener("input", () => { try { localStorage.setItem("sb_secretary_name", el.value.trim()); } catch (_e) { /* ignore */ } });
+            }
+            if (el.value.trim()) return;
+            try { el.value = localStorage.getItem("sb_secretary_name") || ""; } catch (_e) { /* ignore */ }
+        }
         function customInputValue(k) {
             return ($("cf_" + k)?.value || "").trim();
         }
@@ -976,7 +992,8 @@ const MONTHS = ["January","February","March","April","May","June","July","August
                 SEX_UPPER: male ? "MALE" : female ? "FEMALE" : "",
                 SEX_LOWER: male ? "male" : female ? "female" : "",
                 VALID_UNTIL: validUntil(issue),
-                SECRETARY_NAME: site.secretaryName || "",
+                YES_BOX: /^y/i.test(customInputValue("JOB_START_BENEFICIARY")) ? "\u2611" : "\u2610",
+                NO_BOX: /^n/i.test(customInputValue("JOB_START_BENEFICIARY")) ? "\u2611" : "\u2610",
                 BARANGAY_NAME: site.barangayName || "",
                 MUNICIPALITY: site.municipality || "",
                 PROVINCE: site.province || "",

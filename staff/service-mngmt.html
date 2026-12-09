@@ -463,6 +463,8 @@
             </div>
             <div class="sm-form-grid">
                 <div><label for="siteBarangayName">Barangay Name</label><input type="text" id="siteBarangayName" maxlength="80" autocomplete="off" placeholder="e.g. Burgos (without &quot;Barangay&quot;)"></div>
+                <div><label for="siteSecretaryName">Barangay Secretary (printed on certificates)</label><input type="text" id="siteSecretaryName" maxlength="120" autocomplete="off" placeholder="e.g. Juan D. Dela Cruz"></div>
+                <div><label for="siteContactEmail">Contact Email</label><input type="email" id="siteContactEmail" maxlength="120" autocomplete="off" placeholder="e.g. brgy.name@gmail.com"></div>
                 <div><label for="siteMunicipality">Municipality / City</label><input type="text" id="siteMunicipality" maxlength="80" autocomplete="off" placeholder="e.g. San Marcelino"></div>
                 <div><label for="siteProvince">Province</label><input type="text" id="siteProvince" maxlength="80" autocomplete="off" placeholder="e.g. Zambales"></div>
                 <div><label for="siteContactNumber">Contact Number</label><input type="text" id="siteContactNumber" maxlength="40" autocomplete="off"></div>
@@ -1274,6 +1276,8 @@ document.getElementById("btnAddService")?.addEventListener("click", openAddModal
         // ---- Contact Us configuration (barangay information) ----
         const siteInfoFields = {
             barangayName: document.getElementById("siteBarangayName"),
+            contactEmail: document.getElementById("siteContactEmail"),
+            secretaryName: document.getElementById("siteSecretaryName"),
             municipality: document.getElementById("siteMunicipality"),
             province: document.getElementById("siteProvince"),
             contactNumber: document.getElementById("siteContactNumber"),
